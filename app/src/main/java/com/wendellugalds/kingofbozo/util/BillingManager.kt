@@ -2,6 +2,8 @@ package com.wendellugalds.kingofbozo.util
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
@@ -20,32 +22,41 @@ object BillingManager : PurchasesUpdatedListener {
     private const val TAG = "BillingManager"
     const val PRODUCT_ID_PREMIUM = "king_of_bozo_premium"
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var appContext: Context? = null
     private var billingClient: BillingClient? = null
     private var premiumProductDetails: ProductDetails? = null
     private var onPurchaseSuccessCallback: (() -> Unit)? = null
     private var onPurchaseErrorCallback: ((String) -> Unit)? = null
+    private var isConnecting = false
 
     fun initialize(context: Context) {
+        appContext = context.applicationContext
         if (billingClient != null) return
 
-        val appContext = context.applicationContext
+        val ctx = appContext ?: return
         val pendingPurchasesParams = PendingPurchasesParams.newBuilder()
             .enableOneTimeProducts()
             .build()
 
-        billingClient = BillingClient.newBuilder(appContext)
+        billingClient = BillingClient.newBuilder(ctx)
             .setListener(this)
             .enablePendingPurchases(pendingPurchasesParams)
             .build()
 
-        startConnection(appContext)
+        startConnection()
     }
 
-    private fun startConnection(context: Context) {
-        billingClient?.startConnection(object : BillingClientStateListener {
+    private fun startConnection() {
+        val client = billingClient ?: return
+        if (client.isReady || isConnecting) return
+        isConnecting = true
+
+        client.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(billingResult: BillingResult) {
+                isConnecting = false
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    queryActivePurchases(context)
+                    appContext?.let { queryActivePurchases(it) }
                     queryProductDetails()
                 } else {
                     Log.e(TAG, "Billing setup failed: ${billingResult.debugMessage}")
@@ -53,8 +64,9 @@ object BillingManager : PurchasesUpdatedListener {
             }
 
             override fun onBillingServiceDisconnected() {
-                // Tenta reconectar em caso de desconexão
-                Log.w(TAG, "Billing service disconnected")
+                isConnecting = false
+                Log.w(TAG, "Billing service disconnected. Reconnecting...")
+                mainHandler.postDelayed({ startConnection() }, 3000L)
             }
         })
     }
@@ -72,7 +84,7 @@ object BillingManager : PurchasesUpdatedListener {
                         purchase.purchaseState == Purchase.PurchaseState.PURCHASED
                     ) {
                         isPremiumActive = true
-                        handlePurchase(context, purchase, null)
+                        handlePurchase(context, purchase, null, null)
                     }
                 }
                 if (isPremiumActive) {
@@ -109,15 +121,25 @@ object BillingManager : PurchasesUpdatedListener {
         return premiumProductDetails?.oneTimePurchaseOfferDetails?.formattedPrice
     }
 
+    fun clearCallbacks() {
+        onPurchaseSuccessCallback = null
+        onPurchaseErrorCallback = null
+    }
+
     fun launchBillingFlow(
         activity: Activity,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
+        if (appContext == null) {
+            initialize(activity)
+        }
         val productDetails = premiumProductDetails
         if (productDetails == null || billingClient?.isReady != true) {
-            // Se o Play Console ainda não estiver vinculado/offline, abre fluxo gracioso/fallback
-            onError("Produto não encontrado ou Play Store desconectada")
+            startConnection()
+            mainHandler.post {
+                onError("Produto não encontrado ou Play Store desconectada")
+            }
             return
         }
 
@@ -138,20 +160,39 @@ object BillingManager : PurchasesUpdatedListener {
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {
-        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
-            for (purchase in purchases) {
-                if (purchase.products.contains(PRODUCT_ID_PREMIUM)) {
-                    handlePurchase(null, purchase, onPurchaseSuccessCallback)
+        val successCb = onPurchaseSuccessCallback
+        val errorCb = onPurchaseErrorCallback
+
+        when {
+            billingResult.responseCode == BillingClient.BillingResponseCode.OK && purchases != null -> {
+                var matched = false
+                for (purchase in purchases) {
+                    if (purchase.products.contains(PRODUCT_ID_PREMIUM)) {
+                        matched = true
+                        handlePurchase(appContext, purchase, successCb, errorCb)
+                    }
+                }
+                if (matched) {
+                    clearCallbacks()
                 }
             }
-        } else if (billingResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) {
-            onPurchaseErrorCallback?.invoke("Compra cancelada pelo usuário")
-        } else {
-            onPurchaseErrorCallback?.invoke("Erro na compra: ${billingResult.debugMessage}")
+            billingResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED -> {
+                clearCallbacks()
+                mainHandler.post { errorCb?.invoke("Compra cancelada pelo usuário") }
+            }
+            else -> {
+                clearCallbacks()
+                mainHandler.post { errorCb?.invoke("Erro na compra: ${billingResult.debugMessage}") }
+            }
         }
     }
 
-    private fun handlePurchase(context: Context?, purchase: Purchase, onSuccess: (() -> Unit)?) {
+    private fun handlePurchase(
+        context: Context?,
+        purchase: Purchase,
+        onSuccess: (() -> Unit)?,
+        onError: ((String) -> Unit)?
+    ) {
         if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
             context?.let { PremiumManager.setUserPremium(it, true) }
 
@@ -163,11 +204,14 @@ object BillingManager : PurchasesUpdatedListener {
                 billingClient?.acknowledgePurchase(acknowledgePurchaseParams) { billingResult ->
                     if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                         context?.let { PremiumManager.setUserPremium(it, true) }
-                        onSuccess?.invoke()
+                        mainHandler.post { onSuccess?.invoke() }
+                    } else {
+                        Log.e(TAG, "Acknowledge failed: ${billingResult.debugMessage}")
+                        mainHandler.post { onError?.invoke("Erro ao confirmar compra: ${billingResult.debugMessage}") }
                     }
                 }
             } else {
-                onSuccess?.invoke()
+                mainHandler.post { onSuccess?.invoke() }
             }
         }
     }

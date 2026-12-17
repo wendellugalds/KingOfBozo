@@ -17,7 +17,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import androidx.lifecycle.viewModelScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -54,6 +53,7 @@ class SettingsFragment : Fragment() {
     private val handler = Handler(Looper.getMainLooper())
     private var countdownSeconds = 0
     private var isUpdatingDevSwitch = false
+    private var isUpdatingKeepScreenSwitch = false
     private val countdownRunnable = object : Runnable {
         override fun run() {
             if (_binding != null && countdownSeconds >= 0) {
@@ -93,21 +93,29 @@ class SettingsFragment : Fragment() {
             AnimationUtil.applyExpansionAnimation(binding.cardCor)
         }
 
+        parentFragmentManager.setFragmentResultListener(
+            ThemeSelectionBottomSheet.REQUEST_KEY_THEME_SELECTED,
+            viewLifecycleOwner
+        ) { _, bundle ->
+            val themeKey = bundle.getString(ThemeSelectionBottomSheet.RESULT_THEME_KEY) ?: return@setFragmentResultListener
+            if (_binding == null || !isAdded) return@setFragmentResultListener
+            AnimationUtil.applyCollapseAnimation(binding.cardCor) {
+                if (!isAdded) return@applyCollapseAnimation
+                ThemeStorage.saveTheme(requireContext(), themeKey)
+                val intent = Intent(requireContext(), ThemeLoadingActivity::class.java)
+                intent.putExtra("theme_key", themeKey)
+                startActivity(intent)
+                requireActivity().finish()
+            }
+        }
+
         binding.cardCor.setOnClickListener {
             resetCountdown()
             if (!PremiumManager.isUserPremium(requireContext())) {
                 val premiumSheet = PremiumBottomSheet()
                 premiumSheet.show(parentFragmentManager, "PremiumBottomSheet")
             } else {
-                val bottomSheet = ThemeSelectionBottomSheet { themeKey ->
-                    AnimationUtil.applyCollapseAnimation(binding.cardCor) {
-                        ThemeStorage.saveTheme(requireContext(), themeKey)
-                        val intent = Intent(requireContext(), ThemeLoadingActivity::class.java)
-                        intent.putExtra("theme_key", themeKey)
-                        startActivity(intent)
-                        requireActivity().finish()
-                    }
-                }
+                val bottomSheet = ThemeSelectionBottomSheet()
                 bottomSheet.show(parentFragmentManager, "ThemeSelection")
             }
         }
@@ -123,13 +131,13 @@ class SettingsFragment : Fragment() {
         }
 
         binding.cardTela.setOnClickListener {
-            val isChecked = !binding.switchKeepScreenOn.isChecked
-            binding.switchKeepScreenOn.isChecked = isChecked
-            saveKeepScreenOn(isChecked)
+            binding.switchKeepScreenOn.isChecked = !binding.switchKeepScreenOn.isChecked
         }
 
         binding.switchKeepScreenOn.setOnCheckedChangeListener { _, isChecked ->
-            saveKeepScreenOn(isChecked)
+            if (!isUpdatingKeepScreenSwitch) {
+                saveKeepScreenOn(isChecked)
+            }
         }
         
         binding.cardReset.setOnClickListener {
@@ -199,9 +207,9 @@ class SettingsFragment : Fragment() {
         val btnCancel = dialogView.findViewById<MaterialButton>(R.id.btn_cancel)
         val btnDelete = dialogView.findViewById<MaterialButton>(R.id.btn_delete)
 
-        title.text = "Limpar Todos os Dados"
-        message.text = "Isso apagará todos os jogos salvos e zerará todas as estatísticas de todos os jogadores. Os jogadores NÃO serão excluídos. Deseja continuar?"
-        btnDelete.text = "LIMPAR TUDO"
+        title.text = getString(R.string.dialog_reset_dados_titulo)
+        message.text = getString(R.string.dialog_reset_dados_msg)
+        btnDelete.text = getString(R.string.limpar_tudo)
 
         btnCancel.setOnClickListener {
             dialog.dismiss()
@@ -217,12 +225,8 @@ class SettingsFragment : Fragment() {
     }
 
     private fun resetAllData() {
-        playerViewModel.viewModelScope.launch {
-            playerViewModel.resetAllPlayerStats()
-            gameViewModel.allSavedGames.value?.forEach { game ->
-                gameViewModel.deleteSavedGame(game)
-            }
-        }
+        playerViewModel.resetAllPlayerStats()
+        gameViewModel.deleteAllSavedGames()
     }
 
     override fun onResume() {
@@ -240,8 +244,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun updateThemeName() {
-        val themeKey = ThemeStorage.getThemeKey(requireContext())
-        binding.cardCor.text = "COR DE DESTAQUE"
+        binding.cardCor.text = getString(R.string.cor_destaque)
     }
 
     private fun saveKeepScreenOn(enabled: Boolean) {
@@ -253,12 +256,14 @@ class SettingsFragment : Fragment() {
     private fun updateKeepScreenOnDisplay() {
         if (_binding == null) return
         val isKeepOn = ThemeStorage.getKeepScreenOn(requireContext())
+        isUpdatingKeepScreenSwitch = true
         binding.switchKeepScreenOn.isChecked = isKeepOn
+        isUpdatingKeepScreenSwitch = false
         
         handler.removeCallbacks(countdownRunnable)
 
         if (isKeepOn) {
-            binding.textTelaDesc.text = "LIGADA"
+            binding.textTelaDesc.text = getString(R.string.tela_ligada)
         } else {
             resetCountdown()
         }
@@ -268,7 +273,7 @@ class SettingsFragment : Fragment() {
         if (_binding == null) return
         val isKeepOn = ThemeStorage.getKeepScreenOn(requireContext())
         if (isKeepOn) {
-            binding.textTelaDesc.text = "LIGADA"
+            binding.textTelaDesc.text = getString(R.string.tela_ligada)
             handler.removeCallbacks(countdownRunnable)
             return
         }
@@ -284,7 +289,7 @@ class SettingsFragment : Fragment() {
             handler.removeCallbacks(countdownRunnable)
             handler.post(countdownRunnable)
         } else {
-            binding.textTelaDesc.text = "PADRÃO DO SISTEMA"
+            binding.textTelaDesc.text = getString(R.string.padrao_sistema)
         }
     }
 

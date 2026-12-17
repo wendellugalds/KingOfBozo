@@ -21,6 +21,8 @@ class GameLoadingActivity : AppCompatActivity() {
     private lateinit var textPercentage: TextView
     private lateinit var textLoadingLabel: TextView
     private var gameId: Long = -1
+    private var loadingAnimator: ValueAnimator? = null
+    private var isCancelled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeStorage.applySettings(this)
@@ -48,43 +50,39 @@ class GameLoadingActivity : AppCompatActivity() {
     }
 
     private fun startLoadingAnimation() {
-        val animator = ValueAnimator.ofFloat(0f, 1f)
-        animator.duration = 2000
-        animator.interpolator = LinearInterpolator()
-        
-        animator.addUpdateListener { animation ->
-            val progress = animation.animatedValue as Float
-            waveView.setProgress(progress)
-            
-            val percentage = (progress * 100).toInt()
-            textPercentage.text = "$percentage%"
-            
-            // Cor do rótulo "CARREGANDO PARTIDA"
-            if (progress > 0.45f) {
-                textLoadingLabel.setTextColor(Color.WHITE)
-            } else {
-                val typedValue = android.util.TypedValue()
-                theme.resolveAttribute(R.attr.textFillColor, typedValue, true)
-                textLoadingLabel.setTextColor(typedValue.data)
+        val typedValue = android.util.TypedValue()
+        theme.resolveAttribute(R.attr.textFillColor, typedValue, true)
+        val defaultTextColor = typedValue.data
+
+        loadingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 2000
+            interpolator = LinearInterpolator()
+
+            addUpdateListener { animation ->
+                val progress = animation.animatedValue as Float
+                waveView.setProgress(progress)
+
+                val percentage = (progress * 100).toInt()
+                textPercentage.text = "$percentage%"
+
+                textLoadingLabel.setTextColor(if (progress > 0.45f) Color.WHITE else defaultTextColor)
+                textPercentage.setTextColor(if (progress > 0.55f) Color.WHITE else defaultTextColor)
             }
-            
-            // Cor da porcentagem
-            if (progress > 0.55f) {
-                textPercentage.setTextColor(Color.WHITE)
-            } else {
-                val typedValue = android.util.TypedValue()
-                theme.resolveAttribute(R.attr.textFillColor, typedValue, true)
-                textPercentage.setTextColor(typedValue.data)
-            }
+
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    isCancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!isCancelled && !isFinishing && !isDestroyed) {
+                        finishLoading()
+                    }
+                }
+            })
+
+            start()
         }
-        
-        animator.addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) {
-                finishLoading()
-            }
-        })
-        
-        animator.start()
     }
 
     private fun finishLoading() {
@@ -94,5 +92,12 @@ class GameLoadingActivity : AppCompatActivity() {
         startActivity(intent)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()
+    }
+
+    override fun onDestroy() {
+        isCancelled = true
+        loadingAnimator?.cancel()
+        loadingAnimator = null
+        super.onDestroy()
     }
 }

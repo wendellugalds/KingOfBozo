@@ -17,6 +17,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
@@ -40,7 +42,7 @@ class PlayerDetailFragment : Fragment() {
     private var _binding: FragmentPlayerDetailBinding? = null
     private val binding get() = _binding!!
 
-    private var animation: ValueAnimator? = null
+    private val activeAnimators = mutableListOf<ValueAnimator>()
     private val playerViewModel: PlayerViewModel by activityViewModels {
         PlayerViewModelFactory((requireActivity().application as PlayersApplication).repository)
     }
@@ -59,7 +61,7 @@ class PlayerDetailFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val playerId = args.playerId.toLong()
+        val playerId = args.playerId
 
         playerViewModel.getPlayerById(playerId).observe(viewLifecycleOwner) { player ->
             if (player != null) {
@@ -87,6 +89,16 @@ class PlayerDetailFragment : Fragment() {
 
     private fun configurarCoresDaBarra() {
         SystemBarUtil.applySystemBarColors(requireActivity().window, binding.root, statusBarAttr = R.attr.customBackground, navBarAttr = R.attr.customBackground)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            binding.actionBar.setPadding(
+                binding.actionBar.paddingLeft,
+                topInset,
+                binding.actionBar.paddingRight,
+                binding.actionBar.paddingBottom
+            )
+            insets
+        }
     }
 
     private fun setupClickListeners() {
@@ -118,8 +130,8 @@ class PlayerDetailFragment : Fragment() {
             val btnCancel = dialogView.findViewById<MaterialButton>(R.id.btn_cancel)
             val btnDelete = dialogView.findViewById<MaterialButton>(R.id.btn_delete)
 
-            title.text = "Apagar Jogador"
-            message.text = "Tem certeza que deseja apagar ${playerToDelete.name}?"
+            title.text = getString(R.string.dialog_apagar_jogador_titulo)
+            message.text = getString(R.string.dialog_apagar_jogador_msg_singular, playerToDelete.name)
 
             btnCancel.setOnClickListener {
                 dialog.dismiss()
@@ -127,7 +139,7 @@ class PlayerDetailFragment : Fragment() {
 
             btnDelete.setOnClickListener {
                 playerViewModel.deletePlayers(listOf(playerToDelete))
-                Toast.makeText(requireContext(), "${playerToDelete.name} foi apagado.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), getString(R.string.toast_jogador_apagado, playerToDelete.name), Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
             }
 
@@ -137,7 +149,7 @@ class PlayerDetailFragment : Fragment() {
 
     private fun bind(player: Player) {
         binding.textPlayerNameDetail.text = player.name
-        binding.textIdade.text = "${player.age} aninhos"
+        binding.textIdade.text = getString(R.string.idade_format, player.age)
 
         if (!player.imageUri.isNullOrEmpty()) {
             binding.imagePlayerAvatarDetail.visibility = View.VISIBLE
@@ -161,6 +173,8 @@ class PlayerDetailFragment : Fragment() {
             }
         }
 
+        cancelAllAnimators()
+
         animateNumber(binding.textRankingWins, player.wins)
         animateNumber(binding.textJogadasValue, player.totalRounds)
         animateNumber(binding.textPontosRiscados, player.risksTaken)
@@ -172,15 +186,23 @@ class PlayerDetailFragment : Fragment() {
         animateWeights(player.risksTaken, player.mouthPlays)
     }
 
+    private fun cancelAllAnimators() {
+        activeAnimators.forEach { it.cancel() }
+        activeAnimators.clear()
+    }
+
     private fun animateNumber(textView: TextView, targetValue: Int, suffix: String = "") {
-        ValueAnimator.ofInt(0, targetValue).apply {
+        val animator = ValueAnimator.ofInt(0, targetValue).apply {
             duration = 1200
             interpolator = DecelerateInterpolator()
             addUpdateListener {
-                textView.text = "${it.animatedValue}$suffix"
+                if (_binding != null) {
+                    textView.text = "${it.animatedValue}$suffix"
+                }
             }
             start()
         }
+        activeAnimators.add(animator)
     }
 
     private fun animateWeights(risksTaken: Int, mouthPlays: Int) {
@@ -193,8 +215,7 @@ class PlayerDetailFragment : Fragment() {
         paramsRiscos.weight = 1f
         paramsPontosBoca.weight = 1f
 
-        animation?.cancel()
-        animation = ValueAnimator.ofFloat(0f, 1f).apply {
+        val weightAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 1200
             interpolator = DecelerateInterpolator()
             addUpdateListener { animator ->
@@ -210,6 +231,7 @@ class PlayerDetailFragment : Fragment() {
             }
             start()
         }
+        activeAnimators.add(weightAnimator)
     }
 
     private fun setupArcProgress(player: Player) {
@@ -260,20 +282,23 @@ class PlayerDetailFragment : Fragment() {
 
         binding.imageArc.setImageDrawable(arcDrawable)
 
-        ValueAnimator.ofFloat(0f, finalProgress).apply {
+        val arcAnimator = ValueAnimator.ofFloat(0f, finalProgress).apply {
             duration = 1200
             interpolator = DecelerateInterpolator()
             addUpdateListener {
-                arcDrawable.progress = it.animatedValue as Float
-                arcDrawable.invalidateSelf()
+                if (_binding != null) {
+                    arcDrawable.progress = it.animatedValue as Float
+                    arcDrawable.invalidateSelf()
+                }
             }
             start()
         }
+        activeAnimators.add(arcAnimator)
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        animation?.cancel()
+        cancelAllAnimators()
         _binding = null
     }
 }

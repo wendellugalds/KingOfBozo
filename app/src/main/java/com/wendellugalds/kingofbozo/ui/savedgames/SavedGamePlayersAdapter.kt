@@ -45,7 +45,7 @@ class SavedGamePlayersAdapter(private val currentRound: Int) : ListAdapter<Playe
 
         fun bind(player: PlayerState, isKing: Boolean, isEmpateNoTopo: Boolean, rank: Int, currentRound: Int) {
             textPlayerName.text = player.playerName
-            textPlayerScores.text = "${player.totalScore} pontos"
+            textPlayerScores.text = itemView.context.getString(R.string.pontos_format, player.totalScore)
 
             // Avatar
             if (!player.playerImage.isNullOrEmpty()) {

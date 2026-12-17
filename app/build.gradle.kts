@@ -13,8 +13,8 @@ android {
         applicationId = "com.wendellugalds.kingofbozo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "5.26.11.02.2"
+        versionCode = 7
+        versionName = "1.26.12.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -14,9 +14,9 @@
         android:orientation="vertical">
 
         <LinearLayout
+            android:id="@+id/action_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="32dp"
             android:layout_margin="16dp"
             android:gravity="center_vertical"
             app:layout_constraintTop_toTopOf="parent">
@@ -99,7 +99,7 @@
                         android:layout_height="wrap_content"
                         android:text="Dentro do jogo"
                         android:textColor="?attr/colorPrimary"
-                        android:textSize="20dp"
+                        android:textSize="20sp"
                         android:textStyle="bold" />
                     <TextView
                         android:layout_width="wrap_content"
@@ -117,7 +117,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="0"
-                    android:textSize="20dp"
+                    android:textSize="20sp"
                     android:textColor="?attr/customTextBackground"
                     android:background="@drawable/background_circle"
                     android:backgroundTint="?attr/colorPrimary"
@@ -141,27 +141,30 @@
 
     </LinearLayout>
 
-    <LinearLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/jogadoresForaJogo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bottom_sheet_background"
         android:backgroundTint="?attr/colorPrimary"
-        android:orientation="vertical"
         android:paddingHorizontal="24dp"
         android:paddingTop="24dp"
         android:paddingBottom="45dp"
-        app:layout_constraintBottom_toBottomOf="parent">
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/header_fora_jogo"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:layout_weight="1"
@@ -172,7 +175,7 @@
                     android:layout_height="wrap_content"
                     android:text="Fora do jogo"
                     android:textColor="?attr/customTextBackground"
-                    android:textSize="20dp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -197,16 +200,22 @@
                 android:paddingVertical="7dp"
                 android:text="0"
                 android:textColor="?attr/colorPrimary"
-                android:textSize="20dp" />
+                android:textSize="20sp" />
 
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerNoJogador"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:maxHeight="300dp"
+            android:layout_marginTop="16dp"
+            app:layout_constrainedHeight="true"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHeight_max="260dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/header_fora_jogo"
             tools:listitem="@layout/item_manage_player" />
 
-    </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

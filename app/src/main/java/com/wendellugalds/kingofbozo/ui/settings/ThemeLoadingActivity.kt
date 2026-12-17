@@ -17,6 +17,8 @@ import com.wendellugalds.kingofbozo.util.ThemeStorage
 class ThemeLoadingActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityThemeLoadingBinding
+    private var loadingAnimator: ValueAnimator? = null
+    private var isCancelled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeStorage.applySettings(this)
@@ -32,7 +34,6 @@ class ThemeLoadingActivity : AppCompatActivity() {
         binding = ActivityThemeLoadingBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Obtém a cor primária diretamente do tema atual para evitar inversão
         val themeColor = MaterialColors.getColor(this, R.attr.colorPrimary, Color.BLUE)
         binding.waveView.setWaveColor(themeColor)
 
@@ -40,30 +41,36 @@ class ThemeLoadingActivity : AppCompatActivity() {
     }
 
     private fun startLoadingAnimation() {
-        val animator = ValueAnimator.ofFloat(0f, 1f)
-        animator.duration = 2500
-        animator.interpolator = LinearInterpolator()
-        
-        animator.addUpdateListener { animation ->
-            val progress = animation.animatedValue as Float
-            binding.waveView.setProgress(progress)
-            
-            val percentage = (progress * 100).toInt()
-            binding.textPercentage.text = "$percentage%"
-            
-            // Ajusta o contraste do texto conforme o líquido sobe
-            if (progress > 0.55f) {
-                binding.textPercentage.setTextColor(Color.WHITE)
+        loadingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 2500
+            interpolator = LinearInterpolator()
+
+            addUpdateListener { animation ->
+                val progress = animation.animatedValue as Float
+                binding.waveView.setProgress(progress)
+
+                val percentage = (progress * 100).toInt()
+                binding.textPercentage.text = "$percentage%"
+
+                if (progress > 0.55f) {
+                    binding.textPercentage.setTextColor(Color.WHITE)
+                }
             }
+
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    isCancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!isCancelled && !isFinishing && !isDestroyed) {
+                        goToMainActivity()
+                    }
+                }
+            })
+
+            start()
         }
-        
-        animator.addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) {
-                goToMainActivity()
-            }
-        })
-        
-        animator.start()
     }
 
     private fun goToMainActivity() {
@@ -72,5 +79,12 @@ class ThemeLoadingActivity : AppCompatActivity() {
         startActivity(intent)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()
+    }
+
+    override fun onDestroy() {
+        isCancelled = true
+        loadingAnimator?.cancel()
+        loadingAnimator = null
+        super.onDestroy()
     }
 }

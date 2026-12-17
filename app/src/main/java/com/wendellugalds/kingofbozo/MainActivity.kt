@@ -29,8 +29,6 @@ import com.wendellugalds.kingofbozo.databinding.ActivityMainBinding
 import com.wendellugalds.kingofbozo.util.ThemeStorage
 import com.wendellugalds.kingofbozo.util.SystemBarUtil
 import com.wendellugalds.kingofbozo.util.AnimationUtil
-import com.wendellugalds.kingofbozo.util.AdManager
-import com.google.android.gms.ads.MobileAds
 
 class MainActivity : AppCompatActivity() {
 
@@ -52,11 +50,6 @@ class MainActivity : AppCompatActivity() {
         ThemeStorage.applySettings(this)
         setTheme(ThemeStorage.getTheme(this))
         super.onCreate(savedInstanceState)
-
-        // Inicializa o AdMob e já carrega o primeiro anúncio em segundo plano
-        MobileAds.initialize(this) {
-            AdManager.loadRewardedAd(this)
-        }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
@@ -86,33 +79,36 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent?) {
-        val gameId = intent?.getLongExtra("LOAD_GAME_ID", -1) ?: -1
+        val gameId = intent?.getLongExtra("LOAD_GAME_ID", -1L) ?: -1L
         if (gameId != -1L) {
+            intent?.removeExtra("LOAD_GAME_ID")
             val observer = object : androidx.lifecycle.Observer<List<com.wendellugalds.kingofbozo.model.SavedGame>> {
                 override fun onChanged(value: List<com.wendellugalds.kingofbozo.model.SavedGame>) {
-                    val game = value.find { it.id == gameId }
-                    if (game != null) {
-                        gameViewModel.loadGame(game)
-                        gameViewModel.allSavedGames.removeObserver(this)
+                    gameViewModel.allSavedGames.removeObserver(this)
+                    val game = value.find { it.id == gameId } ?: return
+                    gameViewModel.loadGame(game)
 
-                        gameViewModel.gameState.observe(this@MainActivity, object : androidx.lifecycle.Observer<com.wendellugalds.kingofbozo.model.GameState?> {
-                            override fun onChanged(value: com.wendellugalds.kingofbozo.model.GameState?) {
-                                if (value != null) {
-                                    val destination = if (gameViewModel.navigateToRanking.value == true) {
-                                        R.id.rankingFragment
-                                    } else {
-                                        R.id.marcadorFragment
-                                    }
+                    gameViewModel.gameState.observe(this@MainActivity, object : androidx.lifecycle.Observer<com.wendellugalds.kingofbozo.model.GameState?> {
+                        override fun onChanged(value: com.wendellugalds.kingofbozo.model.GameState?) {
+                            if (value != null && value.gameId == gameId) {
+                                gameViewModel.gameState.removeObserver(this)
+                                val destination = if (gameViewModel.navigateToRanking.value == true) {
+                                    gameViewModel.onRankingNavigated()
+                                    R.id.rankingFragment
+                                } else {
+                                    R.id.marcadorFragment
+                                }
+                                if (navController.currentDestination?.id != destination) {
                                     navController.navigate(destination)
-                                    gameViewModel.gameState.removeObserver(this)
                                 }
                             }
-                        })
-                    }
+                        }
+                    })
                 }
             }
             gameViewModel.allSavedGames.observe(this, observer)
@@ -144,6 +140,7 @@ class MainActivity : AppCompatActivity() {
             .setPopExitAnim(android.R.anim.fade_out)
             .setLaunchSingleTop(true)
             .setRestoreState(true)
+            .setPopUpTo(navController.graph.startDestinationId, inclusive = false, saveState = true)
             .build()
 
         binding.navHome.setOnClickListener {

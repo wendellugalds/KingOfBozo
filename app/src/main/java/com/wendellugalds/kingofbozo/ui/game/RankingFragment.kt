@@ -8,8 +8,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
@@ -20,6 +23,7 @@ import com.wendellugalds.kingofbozo.R
 import com.wendellugalds.kingofbozo.databinding.DialogExitGameBinding
 import com.wendellugalds.kingofbozo.databinding.FragmentRankingBinding
 import com.wendellugalds.kingofbozo.model.PlayerState
+import com.wendellugalds.kingofbozo.ui.PremiumBottomSheet
 import com.wendellugalds.kingofbozo.ui.game.adapter.RankingAtualAdapter
 import com.wendellugalds.kingofbozo.util.AdManager
 import com.wendellugalds.kingofbozo.util.SystemBarUtil
@@ -35,6 +39,8 @@ class RankingFragment : Fragment() {
 
     private lateinit var rankingAdapter: RankingAtualAdapter
     private var hasAnimatedPodium = false
+    private var pendingExitAfterSave = false
+    private val activeAnimators = mutableListOf<ValueAnimator>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentRankingBinding.inflate(inflater, container, false)
@@ -52,6 +58,11 @@ class RankingFragment : Fragment() {
 
     private fun configurarCoresDaBarra() {
         SystemBarUtil.applySystemBarColors(requireActivity().window, binding.root, statusBarAttr = R.attr.customBackground, navBarAttr = R.attr.customBackground)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            v.setPadding(v.paddingLeft, topInset, v.paddingRight, v.paddingBottom)
+            insets
+        }
     }
 
     private fun setupRecyclerViews() {
@@ -73,7 +84,13 @@ class RankingFragment : Fragment() {
         binding.btnJogarMaisUm.setOnClickListener {
             AdManager.checkAndShowNextRoundAd(requireActivity(), parentFragmentManager) {
                 gameViewModel.startNextRound()
-                findNavController().navigateUp()
+                if (!isAdded) return@checkAndShowNextRoundAd
+                val navController = findNavController()
+                if (navController.previousBackStackEntry?.destination?.id == R.id.marcadorFragment) {
+                    navController.navigateUp()
+                } else {
+                    navController.navigate(R.id.action_rankingFragment_to_marcadorFragment)
+                }
             }
         }
 
@@ -93,11 +110,9 @@ class RankingFragment : Fragment() {
             .build()
 
         dialogBinding.btnSave.setOnClickListener {
-            gameViewModel.saveCurrentGame(requireContext())
             dialog.dismiss()
-            if (gameViewModel.showPremiumLimitEvent.value == null) {
-                findNavController().navigate(R.id.navigation_saved_games, null, navOptions)
-            }
+            pendingExitAfterSave = true
+            gameViewModel.saveCurrentGame(requireContext(), notifySuccess = true)
         }
 
         dialogBinding.btnExitNoSave.setOnClickListener {
@@ -125,7 +140,7 @@ class RankingFragment : Fragment() {
     private fun observeGameState() {
         gameViewModel.gameState.observe(viewLifecycleOwner) { state ->
             state?.let {
-                binding.textTitleJogadores.text = "RODADA ${it.currentRound.toString().padStart(2, '0')}"
+                binding.textTitleJogadores.text = getString(R.string.rodada_format, it.currentRound)
                 val sortedPlayers = it.playersState.sortedByDescending { p -> p.totalScore }
 
                 // 1º Lugar (podio_1)
@@ -166,6 +181,31 @@ class RankingFragment : Fragment() {
                     binding.recyclerViewListaJogadoresRankingRodadaFinal.visibility = View.GONE
                     rankingAdapter.submitList(emptyList())
                 }
+            }
+        }
+
+        gameViewModel.gameSavedSuccessfully.observe(viewLifecycleOwner) { saved ->
+            if (saved) {
+                gameViewModel.resetSaveStatus()
+                if (pendingExitAfterSave) {
+                    pendingExitAfterSave = false
+                    if (isAdded && findNavController().currentDestination?.id == R.id.rankingFragment) {
+                        val navOptions = androidx.navigation.NavOptions.Builder()
+                            .setPopUpTo(R.id.navigation_home, false)
+                            .build()
+                        findNavController().navigate(R.id.navigation_saved_games, null, navOptions)
+                    }
+                }
+            }
+        }
+
+        gameViewModel.showPremiumLimitEvent.observe(viewLifecycleOwner) { limitType ->
+            if (limitType == 1) {
+                pendingExitAfterSave = false
+                Toast.makeText(requireContext(), getString(R.string.premium_limit_games_msg), Toast.LENGTH_LONG).show()
+                val premiumSheet = PremiumBottomSheet()
+                premiumSheet.show(parentFragmentManager, "PremiumBottomSheet")
+                gameViewModel.resetPremiumLimitEvent()
             }
         }
     }
@@ -213,20 +253,22 @@ class RankingFragment : Fragment() {
 
     private fun animateScoreCounter(textView: TextView, targetScore: Int, delayMillis: Long) {
         if (targetScore <= 0) {
-            textView.text = "0 Pontos"
+            textView.text = getString(R.string.pontos_format, 0)
             return
         }
-        val animator = ValueAnimator.ofInt(0, targetScore)
-        animator.duration = 1500
-        animator.startDelay = delayMillis
-        animator.interpolator = DecelerateInterpolator(1.5f)
-        animator.addUpdateListener { valueAnimator ->
-            if (_binding != null) {
-                val current = valueAnimator.animatedValue as Int
-                textView.text = "$current Pontos"
+        val animator = ValueAnimator.ofInt(0, targetScore).apply {
+            duration = 1500
+            startDelay = delayMillis
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener { valueAnimator ->
+                if (_binding != null && isAdded) {
+                    val current = valueAnimator.animatedValue as Int
+                    textView.text = getString(R.string.pontos_format, current)
+                }
             }
+            start()
         }
-        animator.start()
+        activeAnimators.add(animator)
     }
 
     private fun formatPlayerName(fullName: String): String {
@@ -241,9 +283,9 @@ class RankingFragment : Fragment() {
     private fun bindPodium1(player: PlayerState) {
         binding.textNamePodio1.text = formatPlayerName(player.playerName)
         if (!hasAnimatedPodium) {
-            binding.textScorePodio1.text = "0 Pontos"
+            binding.textScorePodio1.text = getString(R.string.pontos_format, 0)
         } else {
-            binding.textScorePodio1.text = "${player.totalScore} Pontos"
+            binding.textScorePodio1.text = getString(R.string.pontos_format, player.totalScore)
         }
 
         if (!player.playerImage.isNullOrEmpty()) {
@@ -260,9 +302,9 @@ class RankingFragment : Fragment() {
     private fun bindPodium2(player: PlayerState) {
         binding.textNamePodio2.text = formatPlayerName(player.playerName)
         if (!hasAnimatedPodium) {
-            binding.textScorePodio2.text = "0 Pontos"
+            binding.textScorePodio2.text = getString(R.string.pontos_format, 0)
         } else {
-            binding.textScorePodio2.text = "${player.totalScore} Pontos"
+            binding.textScorePodio2.text = getString(R.string.pontos_format, player.totalScore)
         }
 
         if (!player.playerImage.isNullOrEmpty()) {
@@ -279,9 +321,9 @@ class RankingFragment : Fragment() {
     private fun bindPodium3(player: PlayerState) {
         binding.textNamePodio3.text = formatPlayerName(player.playerName)
         if (!hasAnimatedPodium) {
-            binding.textScorePodio3.text = "0 Pontos"
+            binding.textScorePodio3.text = getString(R.string.pontos_format, 0)
         } else {
-            binding.textScorePodio3.text = "${player.totalScore} Pontos"
+            binding.textScorePodio3.text = getString(R.string.pontos_format, player.totalScore)
         }
 
         if (!player.playerImage.isNullOrEmpty()) {
@@ -296,6 +338,8 @@ class RankingFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        activeAnimators.forEach { it.cancel() }
+        activeAnimators.clear()
         super.onDestroyView()
         _binding = null
     }

@@ -24,7 +24,7 @@ class PlayerRepository(
         return savedGameDao.getSavedGamesCount()
     }
 
-    fun getPlayerById(playerId: Long): Flow<Player> {
+    fun getPlayerById(playerId: Long): Flow<Player?> {
         return playerDao.getPlayerById(playerId)
     }
 
@@ -56,7 +56,8 @@ class PlayerRepository(
     }
 
     suspend fun deletePlayers(players: List<Player>) {
-        val playerNames = players.map { it.name }
+        val playerIds = players.map { it.id }.toSet()
+        val playerNames = players.map { it.name }.toSet()
         val gson = Gson()
         val listType = object : TypeToken<List<PlayerState>>() {}.type
 
@@ -81,8 +82,14 @@ class PlayerRepository(
         for (game in savedGames) {
             val playerStates: List<PlayerState> = gson.fromJson(game.playerStatesJson, listType)
             
-            // Filtrar a lista de jogadores do jogo, removendo os que estão sendo deletados do app
-            val updatedPlayerStates = playerStates.filter { it.playerName !in playerNames }
+            // Filtrar a lista de jogadores do jogo, removendo os que estão sendo deletados do app (por ID quando disponível, fallback por nome)
+            val updatedPlayerStates = playerStates.filter { state ->
+                if (state.playerId != 0L) {
+                    state.playerId !in playerIds
+                } else {
+                    state.playerName !in playerNames
+                }
+            }
 
             if (updatedPlayerStates.size <= 1) {
                 // 3. Se restar 1 ou 0 jogadores, o jogo deve ser excluído (conforme sua solicitação)
@@ -114,5 +121,9 @@ class PlayerRepository(
 
     suspend fun deleteSavedGame(savedGame: SavedGame) {
         savedGameDao.delete(savedGame)
+    }
+
+    suspend fun deleteAllSavedGames() {
+        savedGameDao.deleteAll()
     }
 }

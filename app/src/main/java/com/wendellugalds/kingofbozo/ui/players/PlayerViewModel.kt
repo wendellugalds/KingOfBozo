@@ -16,7 +16,7 @@ class PlayerViewModel(private val repository: PlayerRepository) : ViewModel() {
     // --- FUNÇÃO ADICIONADA ---
     // A UI (PlayerDetailFragment) vai chamar esta função para obter os dados
     // de um jogador específico e observá-los.
-    fun getPlayerById(playerId: Long): LiveData<Player> {
+    fun getPlayerById(playerId: Long): LiveData<Player?> {
         return repository.getPlayerById(playerId).asLiveData()
     }
 

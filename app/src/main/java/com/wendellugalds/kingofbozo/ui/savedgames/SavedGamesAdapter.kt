@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.wendellugalds.kingofbozo.R
 import com.wendellugalds.kingofbozo.databinding.ItemJogoSalvoBinding
 import com.wendellugalds.kingofbozo.model.SavedGame
 import com.wendellugalds.kingofbozo.model.PlayerState
@@ -36,7 +37,14 @@ class SavedGamesAdapter(
         val playerStates: List<PlayerState> = gson.fromJson(game.playerStatesJson, listType)
         
         val totalPlayers = playerStates.size
-        val totalPoints = playerStates.sumOf { it.sessionTotalPoints }
+        val isRoundCountedInSession = game.status == com.wendellugalds.kingofbozo.model.GameStatus.FINISHED ||
+            playerStates.any { p -> p.scores.values.any { it?.value == 1000 && it.isBoca } } ||
+            (playerStates.isNotEmpty() && playerStates.all { p -> p.scores.values.count { it != null && it.isScored } == 10 })
+        val totalPoints = if (isRoundCountedInSession) {
+            playerStates.sumOf { it.sessionTotalPoints }
+        } else {
+            playerStates.sumOf { it.sessionTotalPoints + it.totalScore }
+        }
         
         val hours = TimeUnit.MILLISECONDS.toHours(game.accumulatedTimeMillis)
         val minutes = TimeUnit.MILLISECONDS.toMinutes(game.accumulatedTimeMillis) % 60
@@ -48,7 +56,7 @@ class SavedGamesAdapter(
         holder.binding.savedGameTime.text = "$durationStr"
         holder.binding.savedGamePlayers.text = "${totalPlayers}"
         holder.binding.savedGameRounds.text = "${game.currentRound}"
-        holder.binding.savedGameTotalScore.text = "$totalPoints PONTOS"
+        holder.binding.savedGameTotalScore.text = holder.itemView.context.getString(R.string.pontos_format, totalPoints).uppercase(Locale.getDefault())
 
         holder.itemView.setOnClickListener { onClick(game) }
         holder.binding.btnDelete.setOnClickListener { onDelete(game) }

@@ -46,6 +46,9 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
     private var playerToEdit: Player? = null
     private var currentImageUri: Uri? = null
     private var tempImageUri: Uri? = null
+    private var isImageInitialized = false
+    private var bottomSheetView: View? = null
+    private var globalLayoutListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
 
     private val imagePickerLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri?.let {
@@ -73,7 +76,7 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
             if (isGranted) {
                 openCamera()
             } else {
-                Toast.makeText(requireContext(), "Permissão de câmera negada", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), getString(R.string.toast_permissao_camera_negada), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -105,8 +108,7 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
                 }
                 it.background = shapeDrawable
 
-                // Monitora a altura da tela para saber exatamente quando o teclado sobe ou desce
-                it.viewTreeObserver.addOnGlobalLayoutListener {
+                val listener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
                     val r = android.graphics.Rect()
                     it.getWindowVisibleDisplayFrame(r)
                     val screenHeight = it.rootView.height
@@ -114,13 +116,14 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
                     val isKeyboardVisible = keypadHeight > screenHeight * 0.15
 
                     if (isKeyboardVisible) {
-                        // Teclado aberto: zera os cantos superiores para ficarem retos
                         shapeDrawable.cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
                     } else {
-                        // Teclado fechado: volta a arredondar as bordas superiores
                         shapeDrawable.cornerRadii = floatArrayOf(radius55, radius55, radius55, radius55, 0f, 0f, 0f, 0f)
                     }
                 }
+                bottomSheetView = it
+                globalLayoutListener = listener
+                it.viewTreeObserver.addOnGlobalLayoutListener(listener)
             }
 
             bottomSheetDialog.window?.let { window ->
@@ -150,8 +153,14 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        savedInstanceState?.getString("current_image_uri")?.let { uriString ->
-            currentImageUri = Uri.parse(uriString)
+        if (savedInstanceState != null) {
+            isImageInitialized = savedInstanceState.getBoolean("is_image_initialized", false)
+            savedInstanceState.getString("current_image_uri")?.let { uriString ->
+                currentImageUri = Uri.parse(uriString)
+            }
+            savedInstanceState.getString("temp_image_uri")?.let { uriString ->
+                tempImageUri = Uri.parse(uriString)
+            }
         }
 
         val playerId = arguments?.getLong("PLAYER_ID") ?: return
@@ -163,10 +172,9 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
                     binding.editTextName.setText(it.name)
                     binding.editTextAge.setText(it.age.toString())
                 }
-                if (currentImageUri == null) {
-                    it.imageUri?.let { uriString ->
-                        currentImageUri = Uri.parse(uriString)
-                    }
+                if (!isImageInitialized) {
+                    isImageInitialized = true
+                    currentImageUri = it.imageUri?.let { uriString -> Uri.parse(uriString) }
                 }
                 updateAvatarPreview()
             }
@@ -176,7 +184,6 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
             updatePlayer()
         }
 
-        // Adiciona ação de salvar ao pressionar "Pronto" no teclado
         binding.editTextAge.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 updatePlayer()
@@ -191,9 +198,10 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
         }
 
         binding.deleteImage.setOnClickListener {
+            isImageInitialized = true
             currentImageUri = null
             updateAvatarPreview()
-            Toast.makeText(requireContext(), "Imagem removida.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_imagem_removida), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -249,7 +257,9 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("is_image_initialized", isImageInitialized)
         outState.putString("current_image_uri", currentImageUri?.toString())
+        outState.putString("temp_image_uri", tempImageUri?.toString())
     }
 
     private fun updatePlayer() {
@@ -257,7 +267,13 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
         val currentAgeStr = binding.editTextAge.text.toString().trim()
 
         if (rawName.isEmpty() || currentAgeStr.isEmpty()) {
-            Toast.makeText(requireContext(), "Preencha todos os campos", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_preencha_todos_campos), Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val parsedAge = currentAgeStr.toIntOrNull()
+        if (parsedAge == null) {
+            Toast.makeText(requireContext(), getString(R.string.toast_idade_invalida), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -270,16 +286,23 @@ class EditPlayerBottomSheet : BottomSheetDialogFragment() {
         playerToEdit?.let { player ->
             val updatedPlayer = player.copy(
                 name = currentName,
-                age = currentAgeStr.toInt(),
+                age = parsedAge,
                 imageUri = currentImageUri?.toString()
             )
             playerViewModel.updatePlayer(updatedPlayer)
-            Toast.makeText(requireContext(), "Jogador atualizado!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_jogador_atualizado), Toast.LENGTH_SHORT).show()
             dismiss()
         }
     }
 
     override fun onDestroyView() {
+        globalLayoutListener?.let { listener ->
+            bottomSheetView?.viewTreeObserver?.let { vto ->
+                if (vto.isAlive) vto.removeOnGlobalLayoutListener(listener)
+            }
+        }
+        globalLayoutListener = null
+        bottomSheetView = null
         super.onDestroyView()
         _binding = null
     }

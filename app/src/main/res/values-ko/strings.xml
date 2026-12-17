@@ -137,6 +137,7 @@
     <string name="premium_feat_unlimited_themes">모든 테마 및 강조 색상 잠금 해제</string>
     <string name="premium_feat_reset_data">데이터베이스 정리 권한 해제</string>
     <string name="premium_btn_unlock">₩2,500에 정식 버전 잠금 해제</string>
+    <string name="premium_btn_unlock_format">%1$s에 정식 버전 잠금 해제</string>
     <string name="premium_active_status">당신은 프리미엄 회원이십니다!</string>
     <string name="premium_toast_unlocked">축하합니다! 프리미엄 버전이 성공적으로 활성화되었습니다!</string>
     <string name="premium_limit_players_msg">무료 버전의 3명 제한에 도달했습니다. 프리미엄으로 업그레이드하여 더 추가하세요!</string>
@@ -149,6 +150,8 @@
     <string name="ad_rewarded_btn_watch">동영상 시청 (잠금 해제)</string>
     <string name="ad_rewarded_btn_premium">프리미엄으로 이동 (광고 없음)</string>
     <string name="ad_rewarded_unlocked_toast">이 경기에 대한 임시 액세스가 부여되었습니다!</string>
+    <string name="ajustes">설정</string>
+    <string name="jogos_salvos">저장된 게임</string>
 
     <plurals name="players_selected">
         <item quantity="one">%d명 선택됨</item>

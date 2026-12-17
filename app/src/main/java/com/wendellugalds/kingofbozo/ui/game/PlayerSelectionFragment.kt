@@ -66,6 +66,14 @@ class PlayerSelectionFragment : Fragment() {
                 bottomMargin = navBarHeight + 16
             }
 
+            val extraBottomPx = (96 * resources.displayMetrics.density).toInt()
+            binding.recyclerViewPlayers.setPadding(
+                binding.recyclerViewPlayers.paddingLeft,
+                binding.recyclerViewPlayers.paddingTop,
+                binding.recyclerViewPlayers.paddingRight,
+                navBarHeight + extraBottomPx
+            )
+
             insets
         }
 

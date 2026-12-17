@@ -5,7 +5,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingTop="40dp"
     android:backgroundTint="?attr/customBackground"
     android:background="?attr/customBackground"
     android:fitsSystemWindows="true"
@@ -78,15 +77,14 @@
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_view_jogos_salvos"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/action_bar"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:clipToPadding="false"
-        android:paddingBottom="225dp"
-        android:layout_marginTop="0dp"
-        android:layout_marginBottom="0dp"
+        android:paddingBottom="100dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/action_bar"
-        tools:layout_editor_absoluteX="0dp"
         tools:listitem="@layout/item_jogo_salvo" />
 
     <TextView
@@ -98,7 +96,7 @@
         android:elevation="1dp"
         android:gravity="top|center"
         android:paddingTop="25dp"
-        android:text="MARCAR BOZÓ"
+        android:text="@string/marcar_bozo"
         android:textColor="?attr/customTextBackground"
         android:textSize="18sp"
         android:textStyle="bold"

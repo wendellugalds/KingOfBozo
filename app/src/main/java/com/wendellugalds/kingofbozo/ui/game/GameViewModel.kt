@@ -7,20 +7,21 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.wendellugalds.kingofbozo.data.PlayerRepository
 import com.wendellugalds.kingofbozo.model.Category
 import com.wendellugalds.kingofbozo.model.CategoryType
 import com.wendellugalds.kingofbozo.model.GameState
+import com.wendellugalds.kingofbozo.model.GameStatus
 import com.wendellugalds.kingofbozo.model.Player
 import com.wendellugalds.kingofbozo.model.PlayerState
 import com.wendellugalds.kingofbozo.model.SavedGame
 import com.wendellugalds.kingofbozo.model.ScoreEntry
-import com.wendellugalds.kingofbozo.model.GameStatus
 import com.wendellugalds.kingofbozo.model.TieBreakerState
-import com.wendellugalds.kingofbozo.util.PremiumManager
 import com.wendellugalds.kingofbozo.util.AdManager
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.wendellugalds.kingofbozo.util.PremiumManager
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -44,7 +45,7 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
 
     private val _gameSavedSuccessfully = MutableLiveData<Boolean>()
     val gameSavedSuccessfully: LiveData<Boolean> = _gameSavedSuccessfully
-    
+
     private val _showPremiumLimitEvent = MutableLiveData<Int?>(null)
     val showPremiumLimitEvent: LiveData<Int?> = _showPremiumLimitEvent
 
@@ -55,22 +56,21 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
     private val _tieBreakerUiState = MutableLiveData<TieBreakerState>(TieBreakerState.Idle)
     val tieBreakerUiState: LiveData<TieBreakerState> = _tieBreakerUiState
 
-    // Armazena os valores extras do dado para desempate temporariamente
     private val _tempTieBreakerValues = MutableLiveData<Map<Long, Int>>(emptyMap())
     val tempTieBreakerValues: LiveData<Map<Long, Int>> = _tempTieBreakerValues
 
     val allSavedGames: LiveData<List<SavedGame>> = repository.allSavedGames.asLiveData()
 
     private var isFinishingRound = false
+    private var autoAdvanceJob: Job? = null
 
     init {
-        // Coletor para manter o GameState sincronizado com o banco de dados em tempo real
         viewModelScope.launch {
             repository.allPlayers.collect { allDbPlayers ->
                 _gameState.value?.let { currentState ->
                     val updatedPlayersState = currentState.playersState.map { pState ->
-                        val dbPlayer = allDbPlayers.find { 
-                            (pState.playerId != 0L && it.id == pState.playerId) || it.name == pState.playerName 
+                        val dbPlayer = allDbPlayers.find {
+                            if (pState.playerId != 0L) it.id == pState.playerId else it.name == pState.playerName
                         }
                         if (dbPlayer != null && (dbPlayer.name != pState.playerName || dbPlayer.imageUri != pState.playerImage || pState.playerId == 0L)) {
                             pState.copy(
@@ -86,8 +86,7 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
                     if (updatedPlayersState != currentState.playersState) {
                         val newState = currentState.copy(playersState = updatedPlayersState)
                         _gameState.value = newState
-                        
-                        // Sincroniza também o estado de desempate se estiver ativo
+
                         if (newState.status == GameStatus.WAITING_TIE_BREAKER) {
                             val tiedPlayers = updatedPlayersState.filter { it.playerId in (newState.tiedPlayerIds ?: emptyList()) }
                             _tieBreakerUiState.value = TieBreakerState.ShowTiedPlayers(tiedPlayers)
@@ -116,7 +115,7 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
         if (currentSelection.contains(player)) {
             currentSelection.remove(player)
         } else {
-            if (currentSelection.size < 9) {
+            if (currentSelection.size < MAX_PLAYERS_PER_GAME) {
                 currentSelection.add(player)
             }
         }
@@ -128,11 +127,12 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
     }
 
     fun startGame() {
+        autoAdvanceJob?.cancel()
         isFinishingRound = false
         AdManager.resetSessionTempAccess()
         _tieBreakerUiState.value = TieBreakerState.Idle
         _tempTieBreakerValues.value = emptyMap()
-        
+
         val playersToStart = _selectedPlayers.value.orEmpty()
         if (playersToStart.isEmpty()) return
         val initialPlayersState = playersToStart.map { player ->
@@ -152,10 +152,14 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
 
     // --- GERENCIAMENTO DE JOGADORES NO JOGO ATUAL ---
 
-    fun addPlayerToCurrentGame(player: Player) {
-        val currentState = _gameState.value ?: return
-        val alreadyInGame = currentState.playersState.any { it.playerName == player.name }
-        if (alreadyInGame) return
+    fun addPlayerToCurrentGame(player: Player): Boolean {
+        val currentState = _gameState.value ?: return false
+        if (currentState.playersState.size >= MAX_PLAYERS_PER_GAME) return false
+
+        val alreadyInGame = currentState.playersState.any {
+            if (it.playerId != 0L && player.id != 0L) it.playerId == player.id else it.playerName == player.name
+        }
+        if (alreadyInGame) return false
 
         val initialScores = CategoryType.values().associateWith { null as ScoreEntry? }.toMutableMap()
         val newPlayerState = PlayerState(
@@ -174,14 +178,22 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
         if (currentState.gameId != 0L) {
             saveCurrentGame()
         }
+        return true
     }
 
-    fun removePlayerFromCurrentGame(playerName: String) {
+    fun removePlayerFromCurrentGame(player: Player) {
         val currentState = _gameState.value ?: return
-        if (currentState.playersState.size <= 1) return // Não permite remover o último jogador
+        if (currentState.playersState.size <= 2) return
 
-        val updatedPlayers = currentState.playersState.filter { it.playerName != playerName }
-        
+        val updatedPlayers = currentState.playersState.filter { state ->
+            if (state.playerId != 0L && player.id != 0L) {
+                state.playerId != player.id
+            } else {
+                state.playerName != player.name
+            }
+        }
+        if (updatedPlayers.size == currentState.playersState.size) return
+
         var newCurrentIndex = currentState.currentPlayerIndex
         if (newCurrentIndex >= updatedPlayers.size) {
             newCurrentIndex = 0
@@ -199,68 +211,68 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
     fun setCurrentPlayer(playerIndex: Int) {
         val currentState = _gameState.value ?: return
         if (playerIndex < 0 || playerIndex >= currentState.playersState.size) return
+        autoAdvanceJob?.cancel()
         _gameState.value = currentState.copy(currentPlayerIndex = playerIndex)
     }
 
     fun submitScore(categoryType: CategoryType, score: Int, isScratch: Boolean = false, shouldAutoAdvance: Boolean = true, isClear: Boolean = false) {
-        viewModelScope.launch {
-            if (isFinishingRound) return@launch
-            val currentState = _gameState.value ?: return@launch
-            val currentPlayerIndex = currentState.currentPlayerIndex
+        autoAdvanceJob?.cancel()
+        if (isFinishingRound) return
+        val currentState = _gameState.value ?: return
+        val currentPlayerIndex = currentState.currentPlayerIndex
+        if (currentPlayerIndex !in currentState.playersState.indices) return
 
-            // Determina se a pontuação atual é de boca
-            val isBoca = when (categoryType) {
-                CategoryType.FULL -> score == 15
-                CategoryType.SEGUIDA -> score == 25
-                CategoryType.QUADRADA -> score == 35
-                CategoryType.GENERAL -> score == 1000
-                else -> false
-            }
+        val isBoca = when (categoryType) {
+            CategoryType.FULL -> score == 15
+            CategoryType.SEGUIDA -> score == 25
+            CategoryType.QUADRADA -> score == 35
+            CategoryType.GENERAL -> score == 1000
+            else -> false
+        }
 
-            val updatedPlayers = currentState.playersState.mapIndexed { index, playerState ->
-                if (index == currentPlayerIndex) {
-                    val newScores = playerState.scores.toMutableMap()
-                    val oldScore = newScores[categoryType]?.value ?: 0
-                    
-                    if (isClear) {
-                        newScores[categoryType] = null
-                    } else {
-                        // Persiste o estado isBoca no ScoreEntry
-                        newScores[categoryType] = ScoreEntry(
-                            value = score, 
-                            isScratch = isScratch, 
-                            isBoca = isBoca,
-                            isScored = true
-                        )
-                    }
-                    
-                    playerState.copy(
-                        scores = newScores,
-                        totalScore = playerState.totalScore - oldScore + (if (isClear) 0 else score)
-                    )
+        val updatedPlayers = currentState.playersState.mapIndexed { index, playerState ->
+            if (index == currentPlayerIndex) {
+                val newScores = playerState.scores.toMutableMap()
+                val oldScore = newScores[categoryType]?.value ?: 0
+
+                if (isClear) {
+                    newScores[categoryType] = null
                 } else {
-                    playerState
+                    newScores[categoryType] = ScoreEntry(
+                        value = score,
+                        isScratch = isScratch,
+                        isBoca = isBoca,
+                        isScored = true
+                    )
                 }
+
+                playerState.copy(
+                    scores = newScores,
+                    totalScore = playerState.totalScore - oldScore + (if (isClear) 0 else score)
+                )
+            } else {
+                playerState
             }
+        }
 
-            val newState = currentState.copy(playersState = updatedPlayers)
-            _gameState.value = newState
+        val newState = currentState.copy(playersState = updatedPlayers)
+        _gameState.value = newState
 
-            // Se for LIMPAR, não faz mais nada (não finaliza, não avança)
-            if (isClear) return@launch
+        if (isClear) return
 
-            // Regra: General de Boca (1000 pontos) finaliza instantaneamente a rodada.
-            if (categoryType == CategoryType.GENERAL && score == 1000) {
-                finishRound(newState)
-            } else if (isRoundOver(newState)) {
-                // Se todos os jogadores preencheram todos os botões, a rodada finaliza.
-                finishRound(newState)
-            } else if (shouldAutoAdvance) {
-                // Se não finalizou a rodada, avança para o próximo jogador.
+        if (categoryType == CategoryType.GENERAL && score == 1000) {
+            finishRound(newState)
+        } else if (isRoundOver(newState)) {
+            finishRound(newState)
+        } else if (shouldAutoAdvance) {
+            autoAdvanceJob = viewModelScope.launch {
                 delay(500)
                 val stateAfterDelay = _gameState.value ?: return@launch
-                val nextPlayerIndex = (currentPlayerIndex + 1) % stateAfterDelay.playersState.size
-                _gameState.value = stateAfterDelay.copy(currentPlayerIndex = nextPlayerIndex)
+                if (stateAfterDelay.playersState.isEmpty()) return@launch
+                if (stateAfterDelay.currentPlayerIndex == currentPlayerIndex) {
+                    val nextPlayerIndex = (currentPlayerIndex + 1) % stateAfterDelay.playersState.size
+                    _gameState.value = stateAfterDelay.copy(currentPlayerIndex = nextPlayerIndex)
+                }
             }
         }
     }
@@ -299,69 +311,64 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
     }
 
     private fun finishRound(state: GameState) {
-        if (isFinishingRound) return
-        
-        // 1. Calcula pontuação máxima da rodada atual
+        if (isFinishingRound || state.playersState.isEmpty()) return
+
         val maxScore = state.playersState.maxOf { it.totalScore }
-        
-        // 2. Filtra quem atingiu essa pontuação (Potenciais vencedores)
         val winners = state.playersState.filter { it.totalScore == maxScore }
 
-        if (winners.size > 1 && maxScore > 0) {
-            // EMPATE DETECTADO NO 1º LUGAR
+        if (winners.size > 1) {
             val updatedState = state.copy(
                 status = GameStatus.WAITING_TIE_BREAKER,
                 tiedPlayerIds = winners.map { it.playerId }
             )
             _gameState.value = updatedState
             _tieBreakerUiState.value = TieBreakerState.ShowTiedPlayers(winners)
-            saveCurrentGame() // Salva o estado AGUARDANDO_DESEMPATE
+            saveCurrentGame()
             return
         }
 
         isFinishingRound = true
-        
+
         viewModelScope.launch {
             val winner = state.playersState.maxByOrNull { it.totalScore }
             val allPlayersInDb = repository.allPlayers.first()
-            
+
             val updatedPlayersState = state.playersState.map { playerState ->
-                val isWinner = playerState.playerName == winner?.playerName
+                val isWinner = if (winner != null) {
+                    if (playerState.playerId != 0L && winner.playerId != 0L) {
+                        playerState.playerId == winner.playerId
+                    } else {
+                        playerState.playerName == winner.playerName
+                    }
+                } else {
+                    false
+                }
                 val newSessionWins = if (isWinner) playerState.sessionWins + 1 else playerState.sessionWins
                 val newSessionPoints = playerState.sessionTotalPoints + playerState.totalScore
-                
-                // Buscar jogador no DB de forma mais robusta (por nome ou id se disponível no PlayerState)
-                val dbPlayer = allPlayersInDb.find { it.name == playerState.playerName }
+
+                val dbPlayer = allPlayersInDb.find {
+                    if (playerState.playerId != 0L) it.id == playerState.playerId else it.name == playerState.playerName
+                }
                 var updatedTotalWins = playerState.totalWins
                 var updatedTotalPoints = playerState.totalPoints
-                
+
                 dbPlayer?.let { player ->
-                    player.totalPoints += playerState.totalScore
-                    player.totalRounds += 1
-                    
-                    if (isWinner) {
-                        player.wins += 1
-                    }
-                    
-                    updatedTotalWins = player.wins
-                    updatedTotalPoints = player.totalPoints
-
-                    // Contar generais (valor \u003e 0 e não riscado)
                     val roundGenerals = if ((playerState.scores[CategoryType.GENERAL]?.value ?: 0) > 0 && playerState.scores[CategoryType.GENERAL]?.isScratch == false) 1 else 0
-                    player.generals += roundGenerals
-
-                    // Contar jogadas de "boca"
-                    var roundMouthPlays = 0
-                    playerState.scores.forEach { (type, entry) ->
-                        if (entry?.isBoca == true) roundMouthPlays++
-                    }
-                    player.mouthPlays += roundMouthPlays
-
-                    // Contar riscos
+                    val roundMouthPlays = playerState.scores.values.count { entry -> entry?.isBoca == true }
                     val roundRisks = playerState.scores.values.count { entry -> entry?.isScratch == true }
-                    player.risksTaken += roundRisks
 
-                    repository.update(player)
+                    val updatedDbPlayer = player.copy(
+                        totalPoints = player.totalPoints + playerState.totalScore,
+                        totalRounds = player.totalRounds + 1,
+                        wins = player.wins + (if (isWinner) 1 else 0),
+                        generals = player.generals + roundGenerals,
+                        mouthPlays = player.mouthPlays + roundMouthPlays,
+                        risksTaken = player.risksTaken + roundRisks
+                    )
+
+                    updatedTotalWins = updatedDbPlayer.wins
+                    updatedTotalPoints = updatedDbPlayer.totalPoints
+                    repository.update(updatedDbPlayer)
                 }
 
                 playerState.copy(
@@ -371,16 +378,19 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
                     totalPoints = updatedTotalPoints
                 )
             }
-            
-            _gameState.value = state.copy(playersState = updatedPlayersState)
+
+            _gameState.value = state.copy(
+                playersState = updatedPlayersState,
+                status = GameStatus.FINISHED
+            )
             _navigateToRanking.value = true
-            
-            // Auto-salva após processar o fim da rodada para persistir os totais de sessão
+
             saveCurrentGame()
         }
     }
 
     fun startNextRound() {
+        autoAdvanceJob?.cancel()
         isFinishingRound = false
         val currentState = _gameState.value ?: return
         _gameState.value = prepareNextRound(currentState)
@@ -391,7 +401,7 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
     private fun prepareNextRound(state: GameState): GameState {
         val nextRound = state.currentRound + 1
         val sortedPlayers = state.playersState.sortedByDescending { it.totalScore }
-        
+
         val newPlayersState = sortedPlayers.map { player ->
             PlayerState(
                 playerId = player.playerId,
@@ -407,11 +417,13 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
         }
         return GameState(
             gameId = state.gameId,
-            playersState = newPlayersState, 
-            currentPlayerIndex = 0, 
+            playersState = newPlayersState,
+            currentPlayerIndex = 0,
             currentRound = nextRound,
             startTimeMillis = System.currentTimeMillis(),
-            accumulatedTimeMillis = state.accumulatedTimeMillis + (System.currentTimeMillis() - state.startTimeMillis)
+            accumulatedTimeMillis = state.accumulatedTimeMillis + (System.currentTimeMillis() - state.startTimeMillis),
+            status = GameStatus.ONGOING,
+            tiedPlayerIds = null
         )
     }
 
@@ -419,26 +431,25 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
         return repository.getSavedGamesCount()
     }
 
-    fun saveCurrentGame(context: Context? = null) {
+    fun saveCurrentGame(context: Context? = null, notifySuccess: Boolean = false) {
         val state = _gameState.value ?: return
 
-        // Se for um novo jogo (gameId == 0) e o contexto estiver disponível, valida limite premium
         if (state.gameId == 0L && context != null) {
             viewModelScope.launch {
                 val savedCount = repository.getSavedGamesCount()
                 if (!PremiumManager.podeSalvarNovoJogo(context, savedCount)) {
-                    _showPremiumLimitEvent.value = 1 // 1 = limite de jogos salvos
+                    _showPremiumLimitEvent.value = 1
                 } else {
-                    executeSaveGame(state)
+                    executeSaveGame(state, notifySuccess)
                 }
             }
             return
         }
 
-        executeSaveGame(state)
+        executeSaveGame(state, notifySuccess)
     }
 
-    private fun executeSaveGame(state: GameState) {
+    private fun executeSaveGame(state: GameState, notifySuccess: Boolean) {
         viewModelScope.launch {
             val gson = Gson()
             val playerStatesJson = gson.toJson(state.playersState)
@@ -453,13 +464,16 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
             )
             val newId = repository.saveGame(savedGame)
             if (state.gameId == 0L) {
-                _gameState.value = state.copy(gameId = newId)
+                _gameState.value = _gameState.value?.copy(gameId = newId)
             }
-            _gameSavedSuccessfully.value = true
+            if (notifySuccess) {
+                _gameSavedSuccessfully.value = true
+            }
         }
     }
-    
+
     fun discardUnsavedChanges() {
+        autoAdvanceJob?.cancel()
         val state = _gameState.value ?: return
         if (state.gameId != 0L) {
             viewModelScope.launch {
@@ -482,37 +496,48 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
         }
     }
 
+    fun deleteAllSavedGames() {
+        viewModelScope.launch {
+            repository.deleteAllSavedGames()
+        }
+    }
+
     fun loadGame(savedGame: SavedGame) {
+        autoAdvanceJob?.cancel()
         isFinishingRound = false
         _tieBreakerUiState.value = TieBreakerState.Idle
         _tempTieBreakerValues.value = emptyMap()
-        
+
         viewModelScope.launch {
             val gson = Gson()
             val listType = object : TypeToken<List<PlayerState>>() {}.type
             val playerStates: List<PlayerState> = gson.fromJson(savedGame.playerStatesJson, listType)
-            
-            // Busca a versão mais recente dos jogadores do banco de dados de forma garantida
+
             val allPlayers = repository.allPlayers.first()
             val syncedPlayerStates = playerStates.map { pState ->
-                val dbPlayer = allPlayers.find { it.id == pState.playerId }
+                val dbPlayer = allPlayers.find {
+                    if (pState.playerId != 0L) it.id == pState.playerId else it.name == pState.playerName
+                }
+                val playerId = dbPlayer?.id ?: pState.playerId
                 val playerName = dbPlayer?.name ?: pState.playerName
                 val playerImage = dbPlayer?.imageUri ?: pState.playerImage
                 val normalizedScores = normalizeScores(pState.scores)
 
                 pState.copy(
+                    playerId = playerId,
                     playerName = playerName,
                     playerImage = playerImage,
                     scores = normalizedScores
                 )
             }
-            
+
             val tiedPlayerIds: List<Long>? = gson.fromJson(savedGame.tiedPlayerIdsJson, object : TypeToken<List<Long>>() {}.type)
-            
+            val safePlayerIndex = savedGame.currentPlayerIndex.coerceIn(0, (syncedPlayerStates.size - 1).coerceAtLeast(0))
+
             val state = GameState(
                 gameId = savedGame.id,
                 playersState = syncedPlayerStates,
-                currentPlayerIndex = savedGame.currentPlayerIndex,
+                currentPlayerIndex = safePlayerIndex,
                 currentRound = savedGame.currentRound,
                 startTimeMillis = System.currentTimeMillis(),
                 accumulatedTimeMillis = savedGame.accumulatedTimeMillis,
@@ -525,8 +550,7 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
                 val tiedPlayers = syncedPlayerStates.filter { it.playerId in (tiedPlayerIds ?: emptyList()) }
                 _tieBreakerUiState.value = TieBreakerState.ShowTiedPlayers(tiedPlayers)
                 _navigateToRanking.value = false
-            } else if (isRoundOver(state)) {
-                // Se a rodada do jogo salvo já estava finalizada, abre direto na tela de Ranking
+            } else if (savedGame.status == GameStatus.FINISHED || isRoundOver(state)) {
                 _navigateToRanking.value = true
             } else {
                 _navigateToRanking.value = false
@@ -548,8 +572,7 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
         val currentValues = _tempTieBreakerValues.value.orEmpty().toMutableMap()
         currentValues[player.playerId] = dieValue
         _tempTieBreakerValues.value = currentValues
-        
-        // Volta para a lista de empatados
+
         val currentState = _gameState.value ?: return
         val tiedPlayers = currentState.playersState.filter { it.playerId in (currentState.tiedPlayerIds ?: emptyList()) }
         _tieBreakerUiState.value = TieBreakerState.ShowTiedPlayers(tiedPlayers)
@@ -559,8 +582,7 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
         val currentValues = _tempTieBreakerValues.value.orEmpty().toMutableMap()
         currentValues.remove(player.playerId)
         _tempTieBreakerValues.value = currentValues
-        
-        // Volta para a lista de empatados
+
         val currentState = _gameState.value ?: return
         val tiedPlayers = currentState.playersState.filter { it.playerId in (currentState.tiedPlayerIds ?: emptyList()) }
         _tieBreakerUiState.value = TieBreakerState.ShowTiedPlayers(tiedPlayers)
@@ -569,24 +591,24 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
     fun resolveTie() {
         val currentState = _gameState.value ?: return
         val extraValues = _tempTieBreakerValues.value.orEmpty()
-        
+
         val updatedPlayers = currentState.playersState.map { p ->
             val extra = extraValues[p.playerId] ?: 0
             if (extra > 0) {
                 p.copy(totalScore = p.totalScore + extra)
             } else p
         }
-        
+
         val newState = currentState.copy(
             playersState = updatedPlayers,
             status = GameStatus.ONGOING,
             tiedPlayerIds = null
         )
-        
+
         _gameState.value = newState
         _tieBreakerUiState.value = TieBreakerState.Idle
         _tempTieBreakerValues.value = emptyMap()
-        
+
         finishRound(newState)
     }
 
@@ -615,5 +637,9 @@ class GameViewModel(private val repository: PlayerRepository) : ViewModel() {
     fun getCurrentAccumulatedTime(): Long {
         val state = _gameState.value ?: return 0
         return state.accumulatedTimeMillis + (System.currentTimeMillis() - state.startTimeMillis)
+    }
+
+    companion object {
+        const val MAX_PLAYERS_PER_GAME = 9
     }
 }

@@ -41,7 +41,7 @@ class TieBreakerAdapter(
                 binding.btnAction.alpha = 1.0f
                 binding.btnAction.visibility = View.VISIBLE
             } else {
-                binding.textPlayerScore.text = "${player.totalScore} pontos"
+                binding.textPlayerScore.text = binding.root.context.getString(R.string.pontos_format, player.totalScore)
                 binding.btnAction.alpha = 0.3f
                 binding.btnAction.visibility = if (isDeactivated) View.INVISIBLE else View.VISIBLE
             }

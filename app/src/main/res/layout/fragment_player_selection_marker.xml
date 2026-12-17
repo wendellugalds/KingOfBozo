@@ -9,15 +9,15 @@
     android:theme="@style/ThemeOverlay.Material3.Dark"
     tools:context=".ui.game.PlayerSelectionFragment">
 
-            <LinearLayout
-            android:id="@+id/action_bar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="35dp"
-            android:paddingBottom="16dp"
-                android:layout_marginTop="30dp"
-                android:layout_marginHorizontal="16dp"
-            tools:ignore="MissingConstraints">
+    <LinearLayout
+        android:id="@+id/action_bar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:paddingBottom="16dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
             <ImageView
                 android:id="@+id/button_back"
@@ -94,16 +94,18 @@
 
     <TextView
         android:id="@+id/info_text"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="24dp"
         android:background="@drawable/background_card_2_dark"
         android:backgroundTint="?attr/customTextBackground"
         android:gravity="center"
         android:padding="5dp"
-        android:text="Adicione 2 jogadores até 9 jogadores"
+        android:text="@string/nenhum_jogador_selecionado"
         android:textColor="?attr/colorPrimary"
         android:textSize="16sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/action_bar" />
 
 
@@ -133,12 +135,15 @@
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerViewPlayers"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:clipToPadding="false"
         android:paddingHorizontal="16dp"
         android:paddingTop="16dp"
-        android:paddingBottom="-85dp"
+        android:paddingBottom="96dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/info_text"
         tools:listitem="@layout/item_player_selection" />
 

@@ -137,6 +137,7 @@
     <string name="premium_feat_unlimited_themes">All themes and accent colors unlocked</string>
     <string name="premium_feat_reset_data">Access to Database Reset &amp; Cleanup</string>
     <string name="premium_btn_unlock">Unlock Full Version for $1.99</string>
+    <string name="premium_btn_unlock_format">Unlock Full Version for %1$s</string>
     <string name="premium_active_status">YOU ARE PREMIUM!</string>
     <string name="premium_toast_unlocked">Congratulations! Premium version activated successfully!</string>
     <string name="premium_limit_players_msg">3-player limit reached in the free version. Go Premium to add more!</string>
@@ -149,6 +150,8 @@
     <string name="ad_rewarded_btn_watch">Watch Video (Unlock)</string>
     <string name="ad_rewarded_btn_premium">Go Premium (Ad-Free)</string>
     <string name="ad_rewarded_unlocked_toast">Temporary access granted for this match!</string>
+    <string name="ajustes">SETTINGS</string>
+    <string name="jogos_salvos">SAVED GAMES</string>
 
     <plurals name="players_selected">
         <item quantity="one">%d player selected</item>

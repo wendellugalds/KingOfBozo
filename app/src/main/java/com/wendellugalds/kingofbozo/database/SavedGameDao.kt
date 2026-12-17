@@ -21,6 +21,9 @@ interface SavedGameDao {
     @Delete
     suspend fun delete(savedGame: SavedGame)
 
+    @Query("DELETE FROM saved_games")
+    suspend fun deleteAll()
+
     @Update
     suspend fun update(savedGame: SavedGame)
 }

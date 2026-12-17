@@ -42,19 +42,23 @@ object ThemeStorage {
 
         val packageManager = context.packageManager
 
-        aliases.forEach { alias ->
-            val componentName = ComponentName(packageName, alias)
-            val desiredState = if (alias == aliasName) {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            }
+        // Habilita o novo alias primeiro para garantir que sempre haja um ícone ativo
+        val targetComponent = ComponentName(packageName, aliasName)
+        if (packageManager.getComponentEnabledSetting(targetComponent) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+            packageManager.setComponentEnabledSetting(
+                targetComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        }
 
-            val currentState = packageManager.getComponentEnabledSetting(componentName)
-            if (currentState != desiredState) {
+        // Depois desabilita os demais aliases
+        aliases.filter { it != aliasName }.forEach { alias ->
+            val componentName = ComponentName(packageName, alias)
+            if (packageManager.getComponentEnabledSetting(componentName) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
                 packageManager.setComponentEnabledSetting(
                     componentName,
-                    desiredState,
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     PackageManager.DONT_KILL_APP
                 )
             }

@@ -48,6 +48,8 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
 
     private var selectedImageUri: Uri? = null
     private var tempImageUri: Uri? = null
+    private var bottomSheetView: View? = null
+    private var globalLayoutListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
 
     private val imagePickerLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri?.let {
@@ -75,7 +77,7 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
             if (isGranted) {
                 openCamera()
             } else {
-                Toast.makeText(requireContext(), "Permissão de câmera negada", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), getString(R.string.toast_permissao_camera_negada), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -109,23 +111,23 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
                 it.background = shapeDrawable
 
                 // Monitora a altura da tela para saber exatamente quando o teclado sobe ou desce
-                it.viewTreeObserver.addOnGlobalLayoutListener {
+                val listener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
                     val r = android.graphics.Rect()
                     it.getWindowVisibleDisplayFrame(r)
                     val screenHeight = it.rootView.height
 
-                    // Calcula a altura do teclado pela diferença da tela visível
                     val keypadHeight = screenHeight - r.bottom
-                    val isKeyboardVisible = keypadHeight > screenHeight * 0.15 // Se o teclado ocupa mais de 15% da tela
+                    val isKeyboardVisible = keypadHeight > screenHeight * 0.15
 
                     if (isKeyboardVisible) {
-                        // Teclado aberto: zera os cantos superiores para ficarem retos
                         shapeDrawable.cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
                     } else {
-                        // Teclado fechado: volta a arredondar as bordas superiores
                         shapeDrawable.cornerRadii = floatArrayOf(radius55, radius55, radius55, radius55, 0f, 0f, 0f, 0f)
                     }
                 }
+                bottomSheetView = it
+                globalLayoutListener = listener
+                it.viewTreeObserver.addOnGlobalLayoutListener(listener)
             }
 
             bottomSheetDialog.window?.let { window ->
@@ -159,6 +161,9 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
             selectedImageUri = Uri.parse(uriString)
             updateAvatarPreview()
         }
+        savedInstanceState?.getString("temp_image_uri")?.let { uriString ->
+            tempImageUri = Uri.parse(uriString)
+        }
 
         binding.layoutAddImage.setOnClickListener {
             showImageSourceOptions()
@@ -167,7 +172,7 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
         binding.deleteImage.setOnClickListener {
             selectedImageUri = null
             updateAvatarPreview()
-            Toast.makeText(requireContext(), "Imagem removida.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_imagem_removida), Toast.LENGTH_SHORT).show()
         }
 
         binding.buttonSave.setOnClickListener {
@@ -225,6 +230,7 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("selected_image_uri", selectedImageUri?.toString())
+        outState.putString("temp_image_uri", tempImageUri?.toString())
     }
 
     private fun savePlayer() {
@@ -240,7 +246,7 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
         val ageString = binding.editTextAge.text.toString().trim()
 
         if (rawName.isEmpty() || ageString.isEmpty()) {
-            Toast.makeText(requireContext(), "Preencha todos os campos", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_preencha_todos_campos), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -257,10 +263,10 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
                 imageUri = selectedImageUri?.toString()
             )
             playerViewModel.addPlayer(newPlayer)
-            Toast.makeText(requireContext(), "$name foi adicionado!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_jogador_adicionado, name), Toast.LENGTH_SHORT).show()
             dismiss()
         } catch (e: NumberFormatException) {
-            Toast.makeText(requireContext(), "Por favor, insira uma idade válida.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_idade_invalida), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -278,6 +284,13 @@ class AddPlayerBottomSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
+        globalLayoutListener?.let { listener ->
+            bottomSheetView?.viewTreeObserver?.let { vto ->
+                if (vto.isAlive) vto.removeOnGlobalLayoutListener(listener)
+            }
+        }
+        globalLayoutListener = null
+        bottomSheetView = null
         super.onDestroyView()
         _binding = null
     }

@@ -93,8 +93,8 @@
         <item name="iconTint">@color/icon_light</item>
         <item name="phoneImage">@drawable/phone_dark</item>
         <item name="customBackground">@color/fundo_dark</item>
-        <item name="cardBackgroundColor">@color/card_light</item>
-        <item name="cardForegroundColor">@color/card_dark</item>
+        <item name="cardBackgroundColor">@color/card_dark</item>
+        <item name="cardForegroundColor">@color/card_light</item>
         <item name="android:windowBackground">?attr/customBackground</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

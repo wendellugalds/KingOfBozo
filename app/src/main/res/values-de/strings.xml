@@ -137,6 +137,7 @@
     <string name="premium_feat_unlimited_themes">Alle Themen und Akzentfarben freigeschaltet</string>
     <string name="premium_feat_reset_data">Zugriff auf Datenbankbereinigung</string>
     <string name="premium_btn_unlock">Vollversion für 1,99 € freischalten</string>
+    <string name="premium_btn_unlock_format">Vollversion für %1$s freischalten</string>
     <string name="premium_active_status">SIE SIND PREMIUM!</string>
     <string name="premium_toast_unlocked">Herzlichen Glückwunsch! Premium-Version erfolgreich aktiviert!</string>
     <string name="premium_limit_players_msg">Limit von 3 Spielern in der kostenlosen Version erreicht. Werden Sie Premium, um mehr hinzuzufügen!</string>
@@ -149,6 +150,8 @@
     <string name="ad_rewarded_btn_watch">Video ansehen (Freischalten)</string>
     <string name="ad_rewarded_btn_premium">Premium werden (Werbefrei)</string>
     <string name="ad_rewarded_unlocked_toast">Temporärer Zugriff für dieses Spiel gewährt!</string>
+    <string name="ajustes">EINSTELLUNGEN</string>
+    <string name="jogos_salvos">GESPEICHERTE SPIELE</string>
 
     <plurals name="players_selected">
         <item quantity="one">%d Spieler ausgewählt</item>

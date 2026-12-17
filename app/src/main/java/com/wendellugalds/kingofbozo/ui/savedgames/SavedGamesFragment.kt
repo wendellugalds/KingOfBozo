@@ -188,8 +188,8 @@ class SavedGamesFragment : Fragment() {
         val btnCancel = dialogView.findViewById<MaterialButton>(R.id.btn_cancel)
         val btnDelete = dialogView.findViewById<MaterialButton>(R.id.btn_delete)
 
-        title.text = "Apagar Jogo"
-        message.text = "Tem certeza que deseja apagar este jogo salvo?"
+        title.text = getString(R.string.dialog_apagar_jogo_titulo)
+        message.text = getString(R.string.dialog_apagar_jogo_msg)
 
         btnCancel.setOnClickListener {
             dialog.dismiss()
@@ -197,7 +197,7 @@ class SavedGamesFragment : Fragment() {
 
         btnDelete.setOnClickListener {
             gameViewModel.deleteSavedGame(savedGame)
-            Toast.makeText(requireContext(), "Jogo apagado.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_jogo_apagado), Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
 

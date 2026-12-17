@@ -11,7 +11,7 @@ interface PlayerDao {
     fun getAlphabetizedPlayers(): Flow<List<Player>>
 
     @Query("SELECT * FROM players WHERE id = :playerId")
-    fun getPlayerById(playerId: Long): Flow<Player>
+    fun getPlayerById(playerId: Long): Flow<Player?>
 
     @Query("SELECT * FROM players WHERE id IN (:playerIds)")
     fun getPlayersByIds(playerIds: List<Long>): Flow<List<Player>>

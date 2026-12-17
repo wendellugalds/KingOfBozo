@@ -53,7 +53,7 @@ class RankingAtualAdapter(private val isDuranteJogo: Boolean = false) : ListAdap
                 binding.themeNormal.isVisible = false
                 
                 binding.textPlayerNameKing.text = displayName
-                binding.textPlayerWinsKing.text = "${player.totalScore} Pontos"
+                binding.textPlayerWinsKing.text = binding.root.context.getString(R.string.pontos_format, player.totalScore)
                 
                 // Se estiver empatado, usa o ícone de empate (ic_bug_tie). Caso contrário, é o Rei isolado.
                 if (isEmpate) {
@@ -78,7 +78,7 @@ class RankingAtualAdapter(private val isDuranteJogo: Boolean = false) : ListAdap
                 binding.themeNormal.isVisible = true
                 
                 binding.textPlayerName.text = displayName
-                binding.textPlayerWins.text = "${player.totalScore} Pontos"
+                binding.textPlayerWins.text = binding.root.context.getString(R.string.pontos_format, player.totalScore)
                 
                 val iconRes = when (rank) {
                     2 -> R.drawable.ic_2

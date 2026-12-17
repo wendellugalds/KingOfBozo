@@ -14,7 +14,7 @@ import com.wendellugalds.kingofbozo.model.Player
 
 class ManagePlayersAdapter(
     private val onAdd: ((Player) -> Unit)? = null,
-    private val onRemove: ((String) -> Unit)? = null
+    private val onRemove: ((Player) -> Unit)? = null
 ) : ListAdapter<Player, ManagePlayersAdapter.ViewHolder>(DiffCallback) {
 
     private var isInGameList: Boolean = false
@@ -80,7 +80,7 @@ class ManagePlayersAdapter(
                 } else {
                     binding.btnAction.visibility = View.VISIBLE
                     binding.btnAction.setImageResource(R.drawable.ic_close)
-                    binding.root.setOnClickListener { onRemove?.invoke(player.name) }
+                    binding.root.setOnClickListener { onRemove?.invoke(player) }
                     binding.root.isClickable = true
                 }
             } else {

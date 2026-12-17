@@ -32,32 +32,41 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/dialog_title" />
 
+    <androidx.constraintlayout.helper.widget.Flow
+        android:id="@+id/buttons_flow"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        app:constraint_referenced_ids="btn_cancel,btn_exit_no_save,btn_save"
+        app:flow_horizontalBias="1.0"
+        app:flow_horizontalGap="8dp"
+        app:flow_horizontalStyle="packed"
+        app:flow_verticalGap="8dp"
+        app:flow_wrapMode="chain"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/dialog_message" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_cancel"
         style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:layout_marginEnd="10dp"
         android:backgroundTint="?attr/cardBackgroundColor"
         android:text="@string/cancelar"
         android:textColor="?attr/textFillColor"
         android:textSize="14sp"
         android:textStyle="bold"
         app:icon="@drawable/ic_close"
-        app:iconSize="20dp"
-        app:iconTint="?attr/textFillColor"
-        app:layout_constraintEnd_toStartOf="@+id/btn_exit_no_save"
-        app:layout_constraintTop_toBottomOf="@id/dialog_message" />
-
+        app:iconSize="18dp"
+        app:iconTint="?attr/textFillColor" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_exit_no_save"
         style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:layout_marginEnd="10dp"
         android:backgroundTint="?attr/cardBackgroundColor"
         android:focusable="auto"
         android:text="@string/nao"
@@ -65,28 +74,22 @@
         android:textSize="14sp"
         android:textStyle="bold"
         app:icon="@drawable/ic_nulo"
-        app:iconSize="20dp"
-        app:iconTint="?attr/colorPrimary"
-        app:layout_constraintEnd_toStartOf="@+id/btn_save"
-        app:layout_constraintTop_toBottomOf="@id/dialog_message" />
+        app:iconSize="18dp"
+        app:iconTint="?attr/colorPrimary" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_save"
         style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:layout_marginStart="30dp"
+        android:backgroundTint="?attr/colorPrimary"
+        android:focusable="auto"
         android:text="@string/sim"
         android:textColor="?attr/customTextBackground"
         android:textSize="14sp"
         android:textStyle="bold"
-        android:focusable="auto"
-        android:backgroundTint="?attr/colorPrimary"
         app:icon="@drawable/ic_game_active"
-        app:iconSize="20dp"
-        app:iconTint="?attr/customTextBackground"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/dialog_message" />
+        app:iconSize="18dp"
+        app:iconTint="?attr/customTextBackground" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

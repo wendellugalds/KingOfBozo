@@ -5,7 +5,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingTop="32dp"
     android:background="?attr/customBackground">
 
     <FrameLayout
@@ -32,7 +31,7 @@
                     android:id="@+id/text_app_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Ranking"
+                    android:text="@string/ranking"
                     android:alpha="0.5"
                     android:textColor="?attr/textFillColor"
                     android:textSize="15sp" />

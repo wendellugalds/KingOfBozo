@@ -28,6 +28,8 @@ class RankingGeralBottomSheet : BottomSheetDialogFragment() {
     }
 
     private lateinit var rankingGeralAdapter: RankingGeralAdapter
+    private var bottomSheetView: View? = null
+    private var globalLayoutListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = BottomSheetRankingGeralBinding.inflate(inflater, container, false)
@@ -61,8 +63,7 @@ class RankingGeralBottomSheet : BottomSheetDialogFragment() {
                 }
                 it.background = shapeDrawable
 
-                // Monitora a altura da tela para zerar o arredondamento de cima se o teclado subir[cite: 7]
-                it.viewTreeObserver.addOnGlobalLayoutListener {
+                val listener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
                     val r = android.graphics.Rect()
                     it.getWindowVisibleDisplayFrame(r)
                     val screenHeight = it.rootView.height
@@ -75,6 +76,9 @@ class RankingGeralBottomSheet : BottomSheetDialogFragment() {
                         shapeDrawable.cornerRadii = floatArrayOf(radius55, radius55, radius55, radius55, 0f, 0f, 0f, 0f)
                     }
                 }
+                bottomSheetView = it
+                globalLayoutListener = listener
+                it.viewTreeObserver.addOnGlobalLayoutListener(listener)
             }
 
             bottomSheetDialog.window?.let { window ->
@@ -125,6 +129,13 @@ class RankingGeralBottomSheet : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
+        globalLayoutListener?.let { listener ->
+            bottomSheetView?.viewTreeObserver?.let { vto ->
+                if (vto.isAlive) vto.removeOnGlobalLayoutListener(listener)
+            }
+        }
+        globalLayoutListener = null
+        bottomSheetView = null
         super.onDestroyView()
         _binding = null
     }

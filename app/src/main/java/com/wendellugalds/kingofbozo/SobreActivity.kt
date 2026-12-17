@@ -24,7 +24,7 @@ class SobreActivity : AppCompatActivity() {
         binding = ActivitySobreBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        binding.versaoApp.text = "Versão: ${BuildConfig.VERSION_NAME}"
+        binding.versaoApp.text = getString(R.string.versao_format, BuildConfig.VERSION_NAME)
 
         configurarCoresDaBarra()
     }

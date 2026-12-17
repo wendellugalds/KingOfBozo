@@ -30,8 +30,9 @@ class RankingGeralAdapter : ListAdapter<PlayerState, RankingGeralAdapter.ViewHol
                 binding.themeRakingGeral.isVisible = false
                 
                 binding.textPlayerNameKing.text = player.playerName
-                binding.textWinsKing.text = "${player.sessionWins} Vitórias"
-                binding.textScoreWinsKing.text = "${player.sessionTotalPoints} Pontos"
+                val ctx = binding.root.context
+                binding.textWinsKing.text = if (player.sessionWins == 1) ctx.getString(R.string.vitoria_singular) else ctx.getString(R.string.vitorias_format, player.sessionWins)
+                binding.textScoreWinsKing.text = ctx.getString(R.string.pontos_format, player.sessionTotalPoints)
                 
                 if (!player.playerImage.isNullOrEmpty()) {
                     binding.imagePlayerAvatarKing.isVisible = true
@@ -47,8 +48,9 @@ class RankingGeralAdapter : ListAdapter<PlayerState, RankingGeralAdapter.ViewHol
                 binding.themeRakingGeral.isVisible = true
                 
                 binding.textPlayerName.text = player.playerName
-                binding.textWins.text = "${player.sessionWins} Vitórias"
-                binding.textScoreWins.text = "${player.sessionTotalPoints} Pontos"
+                val ctx = binding.root.context
+                binding.textWins.text = if (player.sessionWins == 1) ctx.getString(R.string.vitoria_singular) else ctx.getString(R.string.vitorias_format, player.sessionWins)
+                binding.textScoreWins.text = ctx.getString(R.string.pontos_format, player.sessionTotalPoints)
                 
                 val iconRes = when (rank) {
                     2 -> R.drawable.ic_2

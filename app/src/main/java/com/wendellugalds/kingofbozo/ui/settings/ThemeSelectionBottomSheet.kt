@@ -1,6 +1,5 @@
 package com.wendellugalds.kingofbozo.ui.settings
 
-import android.content.DialogInterface
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -9,17 +8,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
+import androidx.core.os.bundleOf
+import androidx.fragment.app.setFragmentResult
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.color.MaterialColors
 import com.wendellugalds.kingofbozo.R
 import com.wendellugalds.kingofbozo.databinding.BottomSheetThemeSelectionBinding
 
 @Suppress("DEPRECATION")
-class ThemeSelectionBottomSheet(private val onThemeSelected: (String) -> Unit) : BottomSheetDialogFragment() {
+class ThemeSelectionBottomSheet : BottomSheetDialogFragment() {
 
     private var _binding: BottomSheetThemeSelectionBinding? = null
     private val binding get() = _binding!!
@@ -39,7 +39,7 @@ class ThemeSelectionBottomSheet(private val onThemeSelected: (String) -> Unit) :
         _binding = BottomSheetThemeSelectionBinding.inflate(inflater, container, false)
 
         binding.recyclerViewThemes.adapter = ThemeAdapter(themes) { theme ->
-            onThemeSelected(theme.themeKey)
+            setFragmentResult(REQUEST_KEY_THEME_SELECTED, bundleOf(RESULT_THEME_KEY to theme.themeKey))
             dismiss()
         }
         binding.recyclerViewThemes.layoutManager = LinearLayoutManager(
@@ -62,7 +62,6 @@ class ThemeSelectionBottomSheet(private val onThemeSelected: (String) -> Unit) :
             val bottomSheetDialog = dialogInterface as BottomSheetDialog
             val bottomSheet = bottomSheetDialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
 
-            // Pega a cor EXATA da Activity (colorPrimary do tema)
             val typedValue = android.util.TypedValue()
             requireActivity().theme.resolveAttribute(R.attr.cardBackgroundColor, typedValue, true)
             val corDoPainel = typedValue.data
@@ -72,7 +71,6 @@ class ThemeSelectionBottomSheet(private val onThemeSelected: (String) -> Unit) :
                 behavior.state = BottomSheetBehavior.STATE_EXPANDED
                 behavior.skipCollapsed = true
 
-                // Pinta o fundo inteiro do painel com a cor do tema para sumir com qualquer transparência
                 val shapeDrawable = android.graphics.drawable.GradientDrawable().apply {
                     setColor(corDoPainel)
                     val radius55 = 55f * resources.displayMetrics.density
@@ -82,12 +80,10 @@ class ThemeSelectionBottomSheet(private val onThemeSelected: (String) -> Unit) :
             }
 
             bottomSheetDialog.window?.let { window ->
-                // Remove a proteção padrão do Android e pinta a barra de navegação inferior com a cor correta
                 window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
                 window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
                 window.navigationBarColor = corDoPainel
 
-                // Desliga a sombra escura forçada da One UI (Samsung)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isNavigationBarContrastEnforced = false
                 }
@@ -126,5 +122,10 @@ class ThemeSelectionBottomSheet(private val onThemeSelected: (String) -> Unit) :
         }
 
         override fun getItemCount() = options.size
+    }
+
+    companion object {
+        const val REQUEST_KEY_THEME_SELECTED = "request_key_theme_selected"
+        const val RESULT_THEME_KEY = "result_theme_key"
     }
 }

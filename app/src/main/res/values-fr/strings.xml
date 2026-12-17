@@ -137,6 +137,7 @@
     <string name="premium_feat_unlimited_themes">Tous les thèmes et couleurs d\'accent débloqués</string>
     <string name="premium_feat_reset_data">Accès au nettoyage de la base de données</string>
     <string name="premium_btn_unlock">Débloquer la version complète pour 1,99 €</string>
+    <string name="premium_btn_unlock_format">Débloquer la version complète pour %1$s</string>
     <string name="premium_active_status">VOUS ÊTES PREMIUM !</string>
     <string name="premium_toast_unlocked">Félicitations ! Version Premium activée avec succès !</string>
     <string name="premium_limit_players_msg">Limite de 3 joueurs atteinte en version gratuite. Passez à Premium pour en ajouter plus !</string>
@@ -149,6 +150,8 @@
     <string name="ad_rewarded_btn_watch">Regarder la vidéo (Débloquer)</string>
     <string name="ad_rewarded_btn_premium">Passer à Premium (Sans pub)</string>
     <string name="ad_rewarded_unlocked_toast">Accès temporaire accordé pour cette partie !</string>
+    <string name="ajustes">PARAMÈTRES</string>
+    <string name="jogos_salvos">PARTIES SAUVEGARDÉES</string>
 
     <plurals name="players_selected">
         <item quantity="one">%d joueur sélectionné</item>

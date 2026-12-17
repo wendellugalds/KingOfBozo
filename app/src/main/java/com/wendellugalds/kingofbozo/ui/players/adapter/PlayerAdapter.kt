@@ -158,7 +158,8 @@ class PlayerAdapter(
                 binding.buttonDetails.visibility = View.VISIBLE
             }
 
-            binding.textPlayerWins.text = if (player.wins == 1) "1 Vitória" else "${player.wins} Vitórias"
+            val ctx = binding.root.context
+            binding.textPlayerWins.text = if (player.wins == 1) ctx.getString(R.string.vitoria_singular) else ctx.getString(R.string.vitorias_format, player.wins)
         }
 
         private fun android.content.Context.getColorFromAttr(@AttrRes attr: Int): Int {

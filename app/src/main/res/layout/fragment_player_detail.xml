@@ -5,7 +5,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/swipeRefreshLayout"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="?attr/customBackground">
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -22,7 +23,6 @@
                 android:id="@+id/action_bar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingTop="35dp"
                 android:paddingBottom="16dp"
                 app:layout_constraintTop_toTopOf="parent">
 
@@ -55,9 +55,9 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ranking pessoal"
+                        android:text="@string/ranking_pessoal"
                         android:textColor="?attr/textFillColor"
-                        android:textSize="20dp"
+                        android:textSize="20sp"
                         android:textStyle="bold" />
 
                 </LinearLayout>
@@ -105,11 +105,15 @@
 
                     <TextView
                         android:id="@+id/text_player_name_detail"
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="Ranking pessoal"
+                        android:layout_marginEnd="12dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/ranking_pessoal"
                         android:textColor="?attr/textFillColor"
                         android:textSize="24sp"
+                        app:layout_constraintEnd_toStartOf="@id/avatarContainer"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toTopOf="parent" />
 
@@ -142,7 +146,7 @@
                             android:text="WU"
                             android:textColor="?attr/colorPrimary"
                             android:textStyle="bold"
-                            android:textSize="25dp"
+                            android:textSize="25sp"
                             android:gravity="center" />
 
                         <com.google.android.material.imageview.ShapeableImageView
@@ -252,7 +256,7 @@
                         android:id="@+id/titleStats"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Estatística"
+                        android:text="@string/estatistica"
                         android:textColor="?attr/textFillColor"
                         android:textSize="24sp"
                         app:layout_constraintStart_toStartOf="parent"

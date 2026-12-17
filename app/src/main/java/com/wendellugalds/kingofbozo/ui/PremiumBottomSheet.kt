@@ -8,20 +8,20 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.setFragmentResult
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.wendellugalds.kingofbozo.R
 import com.wendellugalds.kingofbozo.databinding.BottomSheetPremiumBinding
-import com.wendellugalds.kingofbozo.util.PremiumManager
 import com.wendellugalds.kingofbozo.util.BillingManager
+import com.wendellugalds.kingofbozo.util.PremiumManager
 
-class PremiumBottomSheet(
-    private val onPremiumUnlocked: (() -> Unit)? = null
-) : BottomSheetDialogFragment() {
+class PremiumBottomSheet : BottomSheetDialogFragment() {
 
     private var _binding: BottomSheetPremiumBinding? = null
     private val binding get() = _binding!!
+    private var dismissRunnable: Runnable? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = BottomSheetPremiumBinding.inflate(inflater, container, false)
@@ -72,11 +72,7 @@ class PremiumBottomSheet(
         binding.btnUnlockPremium.setOnClickListener {
             if (PremiumManager.isUserPremium(requireContext())) {
                 Toast.makeText(requireContext(), getString(R.string.premium_active_status), Toast.LENGTH_SHORT).show()
-                binding.root.postDelayed(Runnable {
-                    if (isAdded && !isStateSaved) {
-                        dismissAllowingStateLoss()
-                    }
-                }, 500L)
+                scheduleDismiss(500L)
             } else {
                 BillingManager.launchBillingFlow(
                     activity = requireActivity(),
@@ -84,11 +80,13 @@ class PremiumBottomSheet(
                         handleSuccessfulUnlock()
                     },
                     onError = { errorMsg ->
-                        Toast.makeText(
-                            requireContext(),
-                            errorMsg.ifBlank { "Erro ao conectar com a Google Play" },
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        if (isAdded) {
+                            Toast.makeText(
+                                requireContext(),
+                                errorMsg.ifBlank { "Erro ao conectar com a Google Play" },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 )
             }
@@ -100,63 +98,74 @@ class PremiumBottomSheet(
             PremiumManager.setUserPremium(ctx, true)
             Toast.makeText(ctx, getString(R.string.premium_toast_unlocked), Toast.LENGTH_SHORT).show()
         }
-        updateUiState()
-        onPremiumUnlocked?.invoke()
+        if (!isAdded || _binding == null) return
 
-        binding.root.postDelayed(Runnable {
+        updateUiState()
+        setFragmentResult(REQUEST_KEY_PREMIUM_UNLOCKED, Bundle())
+        scheduleDismiss(800L)
+    }
+
+    private fun scheduleDismiss(delayMillis: Long) {
+        val view = _binding?.root ?: return
+        dismissRunnable?.let { view.removeCallbacks(it) }
+        val runnable = Runnable {
             if (isAdded && !isStateSaved) {
                 dismissAllowingStateLoss()
             }
-        }, 800L)
+        }
+        dismissRunnable = runnable
+        view.postDelayed(runnable, delayMillis)
     }
 
     private fun updateUiState() {
-        val isPremium = PremiumManager.isUserPremium(requireContext())
+        val ctx = context ?: return
+        val isPremium = PremiumManager.isUserPremium(ctx)
         if (isPremium) {
-            //TEXTOS
             binding.textPremiumSubtitle.text = "Todos os recursos liberados"
             binding.textPremiumAnuncios.text = "Sem Anúncios"
             binding.textPremiumJoagores.text = "Jogadores ilimitados"
             binding.textPremiumJogosSalvos.text = "Jogos salvos ilimitados"
             binding.textPremiumCoresTemas.text = "Temas e cores liberados"
-            binding.textPremiumNuvem.text = "Limpeza de dados liberados"
+            binding.textPremiumNuvem.text = "Limpeza de dados liberada"
 
-            binding.iconCrownPremium.imageTintList = ContextCompat.getColorStateList(requireContext(), R.color.premium_card_dark_grey)
+            binding.iconCrownPremium.imageTintList = ContextCompat.getColorStateList(ctx, R.color.premium_card_dark_grey)
             binding.iconCrownPremium.backgroundTintList = null
             binding.iconCrownPremium.setBackgroundResource(R.drawable.bg_gold_button)
 
-
-            // ESTADO: NÃO É PREMIUM (Botão de Compra)
+            // ESTADO: JÁ É PREMIUM (Botão informativo desabilitado com estilo discreto)
             binding.btnUnlockPremium.text = getString(R.string.premium_active_status)
             binding.btnUnlockPremium.setIconResource(R.drawable.ic_diamond_shine)
-            binding.btnUnlockPremium.isEnabled = true
-
-            // Anula o tint (essencial) e aplica o fundo com gradiente dourado
-            binding.btnUnlockPremium.backgroundTintList = null
             binding.btnUnlockPremium.setBackgroundResource(R.drawable.bg_gold_button)
-
-            // Texto e ícone em preto fosco para dar contraste máximo sobre o dourado
-            binding.btnUnlockPremium.setTextColor(ContextCompat.getColor(requireContext(), R.color.premium_text_on_gold))
-            binding.btnUnlockPremium.iconTint = ContextCompat.getColorStateList(requireContext(), R.color.premium_text_on_gold)
-
-            // Impede o clique já que ele já possui a versão premium
+            binding.btnUnlockPremium.backgroundTintList = ContextCompat.getColorStateList(ctx, R.color.premium_card_dark_grey)
+            binding.btnUnlockPremium.setTextColor(ContextCompat.getColor(ctx, R.color.premium_gold_soft))
+            binding.btnUnlockPremium.iconTint = ContextCompat.getColorStateList(ctx, R.color.premium_gold_soft)
             binding.btnUnlockPremium.isEnabled = false
         } else {
-            binding.btnUnlockPremium.text = getString(R.string.premium_btn_unlock)
+            // ESTADO: NÃO É PREMIUM (Botão de Compra em destaque dourado)
+            val price = BillingManager.getFormattedPrice()
+            binding.btnUnlockPremium.text = if (!price.isNullOrBlank()) {
+                getString(R.string.premium_btn_unlock_format, price)
+            } else {
+                getString(R.string.premium_btn_unlock)
+            }
             binding.btnUnlockPremium.setIconResource(R.drawable.ic_diamond_shine)
-
-            // Aplica o fundo cinza escuro dos cards para mesclar com o layout
-            binding.btnUnlockPremium.setBackgroundResource(R.drawable.bg_gold_button) // Remove o gradiente
-            binding.btnUnlockPremium.backgroundTintList = ContextCompat.getColorStateList(requireContext(), R.color.premium_card_dark_grey)
-
-            // Deixa o texto e o ícone no dourado padrão
-            binding.btnUnlockPremium.setTextColor(ContextCompat.getColor(requireContext(), R.color.premium_gold_soft))
-            binding.btnUnlockPremium.iconTint = ContextCompat.getColorStateList(requireContext(), R.color.premium_gold_soft)
+            binding.btnUnlockPremium.backgroundTintList = null
+            binding.btnUnlockPremium.setBackgroundResource(R.drawable.bg_gold_button)
+            binding.btnUnlockPremium.setTextColor(ContextCompat.getColor(ctx, R.color.premium_text_on_gold))
+            binding.btnUnlockPremium.iconTint = ContextCompat.getColorStateList(ctx, R.color.premium_text_on_gold)
+            binding.btnUnlockPremium.isEnabled = true
         }
     }
 
     override fun onDestroyView() {
+        dismissRunnable?.let { _binding?.root?.removeCallbacks(it) }
+        dismissRunnable = null
+        BillingManager.clearCallbacks()
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        const val REQUEST_KEY_PREMIUM_UNLOCKED = "request_key_premium_unlocked"
     }
 }

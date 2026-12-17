@@ -11,11 +11,13 @@
 
     <TextView
         android:id="@+id/dialog_title"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:text="PONTOS DO VENCEDOR"
+        android:layout_marginStart="12dp"
+        android:gravity="center"
+        android:text="@string/empate_pontos_vencedor"
         android:textColor="?attr/colorPrimary"
-        android:textSize="22sp"
+        android:textSize="20sp"
         android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="@id/btn_close_input"
         app:layout_constraintEnd_toEndOf="parent"
@@ -86,10 +88,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
+            android:layout_marginEnd="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:textColor="?attr/textFillColor"
             android:textSize="18sp"
             android:textStyle="bold"
             app:layout_constraintBottom_toTopOf="@+id/text_current_score"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toEndOf="@+id/container_avatar"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintVertical_chainStyle="packed"
@@ -100,6 +106,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:layout_marginEnd="8dp"
             android:drawablePadding="4dp"
             android:gravity="center_vertical"
             android:textColor="?attr/textFillColor"
@@ -107,6 +114,7 @@
             app:drawableStartCompat="@drawable/ic_score"
             app:drawableTint="?attr/colorPrimary"
             app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="@+id/text_player_name"
             app:layout_constraintTop_toBottomOf="@+id/text_player_name"
             tools:text="25435 Pontos" />
@@ -119,7 +127,7 @@
         android:id="@+id/dialog_instructions"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:text="Selecione o ponto para adicionar \n e fazer esse jogador ganhar!"
+        android:text="@string/empate_instrucoes_ponto"
         android:textColor="?attr/textFillColor"
         android:textSize="16sp"
         android:alpha="0.8"
@@ -216,7 +224,7 @@
             <TextView
                 android:id="@+id/btn_die_5"
                 android:layout_width="0dp"
-                android:layout_height="20dp"
+                android:layout_height="70dp"
                 android:layout_row="1"
                 android:layout_column="2"
                 android:layout_columnWeight="1"
@@ -227,14 +235,14 @@
                 android:gravity="center"
                 android:text="5"
                 android:textColor="?attr/customTextBackground"
-                android:textSize="35dp"
+                android:textSize="35sp"
                 android:textStyle="bold" />
 
 
             <TextView
                 android:id="@+id/btn_die_6"
                 android:layout_width="0dp"
-                android:layout_height="20dp"
+                android:layout_height="70dp"
                 android:layout_row="2"
                 android:layout_column="2"
                 android:layout_columnWeight="1"
@@ -245,7 +253,7 @@
                 android:gravity="center"
                 android:text="6"
                 android:textColor="?attr/customTextBackground"
-                android:textSize="35dp"
+                android:textSize="35sp"
                 android:textStyle="bold" />
 
 
@@ -261,9 +269,9 @@
                 android:layout_margin="4dp"
                 android:background="@drawable/background_card_black"
                 android:gravity="center"
-                android:text="LIMPAR"
+                android:text="@string/limpar"
                 android:textColor="?attr/colorPrimary"
-                android:textSize="25dp"
+                android:textSize="22sp"
                 app:backgroundTint="?attr/cardBackgroundColor"
                 app:cornerRadius="20dp"
                 app:icon="@drawable/ic_clear"

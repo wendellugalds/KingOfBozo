@@ -111,8 +111,10 @@ class PlayersFragment : Fragment() {
         playerAdapter = PlayerAdapter(
             clickListener = { player ->
                 AnimationUtil.collapseAnyExpandedButton(binding.root) {
-                    val action = PlayersFragmentDirections.actionPlayersFragmentToPlayerDetailFragment(player.id.toInt())
-                    findNavController().navigate(action)
+                    if (isAdded && findNavController().currentDestination?.id == R.id.navigation_players) {
+                        val action = PlayersFragmentDirections.actionPlayersFragmentToPlayerDetailFragment(player.id)
+                        findNavController().navigate(action)
+                    }
                 }
             },
             selectionListener = {
@@ -175,7 +177,7 @@ class PlayersFragment : Fragment() {
             binding.personSelect.visibility = View.GONE
         } else {
             binding.personSelect.setImageResource(R.drawable.ic_person_check)
-            binding.personSelect.visibility = View.VISIBLE
+            binding.personSelect.visibility = if (totalCount > 1) View.VISIBLE else View.GONE
         }
 
         if (playerAdapter.isSelectionMode) {
@@ -261,14 +263,14 @@ class PlayersFragment : Fragment() {
     private fun showDeleteConfirmationDialog() {
         val itemsToDelete = playerAdapter.getSelectedItems()
         if (itemsToDelete.isEmpty()) {
-            Toast.makeText(requireContext(), "Nenhum jogador selecionado", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.nenhum_jogador_selecionado), Toast.LENGTH_SHORT).show()
             return
         }
 
         val dialogBinding = DialogDeletePlayerBinding.inflate(layoutInflater)
         
-        val title = if (itemsToDelete.size == 1) "Apagar Jogador" else "Apagar Jogadores"
-        val message = if (itemsToDelete.size == 1) "Tem certeza que deseja apagar o jogador selecionado?" else "Tem certeza que deseja apagar ${itemsToDelete.size} jogadores?"
+        val title = getString(R.string.dialog_apagar_jogador_titulo)
+        val message = getString(R.string.dialog_apagar_jogador_msg)
 
         dialogBinding.dialogTitle.text = title
         dialogBinding.dialogMessage.text = message
@@ -285,7 +287,7 @@ class PlayersFragment : Fragment() {
             playerViewModel.deletePlayers(itemsToDelete)
             playerAdapter.finishSelectionMode()
             updateContextualActionBar()
-            Toast.makeText(requireContext(), "Jogadores apagados", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.toast_jogadores_apagados), Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
 

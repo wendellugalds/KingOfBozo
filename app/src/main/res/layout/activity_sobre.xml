@@ -12,7 +12,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginHorizontal="25px"
+        android:layout_marginHorizontal="12dp"
         android:backgroundTint="?attr/colorPrimary"
         android:background="@drawable/background_box_line"/>
 
@@ -61,7 +61,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:textColor="?attr/textFillColor"
-        android:text="© 2026 Ugalds Designer \nInc. Todos direitos reservados."
+        android:text="@string/copyright_info"
         android:layout_marginTop="8dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"

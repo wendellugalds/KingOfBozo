@@ -11,7 +11,7 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/theme_king_raking_geral"
         android:layout_width="match_parent"
-        android:layout_height="205dp"
+        android:layout_height="wrap_content"
         android:backgroundTint="?attr/customTextBackground"
         android:padding="16dp"
         android:background="@drawable/background_score_option_riscar">
@@ -23,7 +23,8 @@
             android:id="@+id/container_avatar_king"
             android:layout_width="55dp"
             android:layout_height="55dp"
-            app:layout_constraintEnd_toEndOf="@+id/text_player_name_king"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
             android:elevation="1dp">
 
 
@@ -54,17 +55,23 @@
 
         <TextView
             android:id="@+id/text_player_name_king"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Wendell Ugalds"
             android:textStyle="bold"
-            android:textSize="20dp"
+            android:textSize="20sp"
             android:textColor="?attr/customTextBackground"
             android:textAlignment="textStart"
             android:paddingVertical="15dp"
             android:paddingHorizontal="15dp"
             app:drawableStartCompat="@drawable/ic_crown"
             app:drawableTint="?attr/customTextBackground"
+            app:layout_constraintEnd_toStartOf="@id/container_avatar_king"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
             android:drawablePadding="10dp"
             android:elevation="1dp"/>
 
@@ -78,7 +85,7 @@
             android:text="25 Vitórias"
             android:textAlignment="textStart"
             android:textColor="?attr/colorPrimary"
-            android:textSize="20dp"
+            android:textSize="20sp"
             android:textStyle="bold"
             android:backgroundTint="?attr/customTextBackground"
             android:background="@drawable/background_card_2_dark"
@@ -99,7 +106,7 @@
             android:text="25 Vitórias"
             android:textAlignment="textStart"
             android:textColor="?attr/customTextBackground"
-            android:textSize="20dp"
+            android:textSize="20sp"
             android:textStyle="bold"
             android:backgroundTint="?attr/customTextBackground"
             android:background="@drawable/background_score_option_riscar"
@@ -128,7 +135,8 @@
             android:id="@+id/container_avatar"
             android:layout_width="55dp"
             android:layout_height="55dp"
-            app:layout_constraintEnd_toEndOf="@+id/text_player_name">
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
 
 
             <TextView
@@ -160,17 +168,23 @@
 
         <TextView
             android:id="@+id/text_player_name"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Wendell Ugalds"
             android:textStyle="bold"
-            android:textSize="20dp"
+            android:textSize="20sp"
             android:textColor="?attr/textFillColor"
             android:textAlignment="textStart"
             android:paddingVertical="15dp"
             android:paddingHorizontal="15dp"
             app:drawableStartCompat="@drawable/ic_2"
             app:drawableTint="?attr/colorPrimary"
+            app:layout_constraintEnd_toStartOf="@id/container_avatar"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
             android:drawablePadding="10dp"/>
 
         <TextView
@@ -183,7 +197,7 @@
             android:text="25 Vitórias"
             android:textAlignment="textStart"
             android:textColor="?attr/customTextBackground"
-            android:textSize="20dp"
+            android:textSize="20sp"
             android:textStyle="bold"
             android:backgroundTint="?attr/colorPrimary"
             android:background="@drawable/background_card_2_dark"
@@ -203,7 +217,7 @@
             android:text="25 Vitórias"
             android:textAlignment="textStart"
             android:textColor="?attr/textFillColor"
-            android:textSize="20dp"
+            android:textSize="20sp"
             android:textStyle="bold"
             android:backgroundTint="?attr/customBackground"
             android:background="@drawable/background_card_2_dark"

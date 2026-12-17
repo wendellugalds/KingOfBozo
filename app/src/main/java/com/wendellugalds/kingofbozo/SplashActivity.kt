@@ -17,6 +17,9 @@ import com.wendellugalds.kingofbozo.util.SystemBarUtil
 class SplashActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySplashBinding
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var navigateRunnable: Runnable? = null
+    private var finishRunnable: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeStorage.applySettings(this)
@@ -32,7 +35,6 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun iniciarAnimacaoLogo() {
-        // Suaviza a entrada do fundo (glow/logo de fundo)
         binding.imageLogoFundo.alpha = 0f
         binding.imageLogoFundo.animate()
             .alpha(1f)
@@ -46,8 +48,8 @@ class SplashActivity : AppCompatActivity() {
             binding.letterB, binding.logoDice, binding.letterZ, binding.letterOBzo
         )
         
-        val duration = 600L // Transição fluida para cada letra
-        val delayBetweenLetters = 70L // Intervalo ritmado para revelar "REI DO BOZÓ"
+        val duration = 600L
+        val delayBetweenLetters = 70L
 
         allElements.forEachIndexed { index, view ->
             view.scaleX = 0.7f
@@ -65,7 +67,6 @@ class SplashActivity : AppCompatActivity() {
                 .start()
         }
 
-        // Animação da coroa caindo sobre "REI"
         binding.crown.apply {
             alpha = 0f
             translationY = -80f
@@ -78,14 +79,17 @@ class SplashActivity : AppCompatActivity() {
                 .setStartDelay(allElements.size * delayBetweenLetters + 150L)
                 .setInterpolator(DecelerateInterpolator())
                 .withEndAction {
-                    irParaMain()
+                    if (!isFinishing && !isDestroyed) {
+                        irParaMain()
+                    }
                 }
                 .start()
         }
     }
 
     private fun irParaMain() {
-        Handler(Looper.getMainLooper()).postDelayed({
+        val navRun = Runnable {
+            if (isFinishing || isDestroyed) return@Runnable
             val intent = Intent(this, MainActivity::class.java)
 
             val options = ActivityOptionsCompat.makeSceneTransitionAnimation(
@@ -96,10 +100,26 @@ class SplashActivity : AppCompatActivity() {
 
             startActivity(intent, options.toBundle())
 
-            Handler(Looper.getMainLooper()).postDelayed({
-                finish()
-            }, 1000)
-        }, 800)
+            val finRun = Runnable {
+                if (!isFinishing && !isDestroyed) {
+                    finish()
+                }
+            }
+            finishRunnable = finRun
+            mainHandler.postDelayed(finRun, 1000)
+        }
+        navigateRunnable = navRun
+        mainHandler.postDelayed(navRun, 800)
+    }
+
+    override fun onDestroy() {
+        navigateRunnable?.let { mainHandler.removeCallbacks(it) }
+        finishRunnable?.let { mainHandler.removeCallbacks(it) }
+        if (::binding.isInitialized) {
+            binding.crown.animate().cancel()
+            binding.imageLogoFundo.animate().cancel()
+        }
+        super.onDestroy()
     }
 
     private fun configurarCoresDaBarra() {

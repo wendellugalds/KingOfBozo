@@ -87,9 +87,11 @@ class PlayerSelectionAdapter(
                     transformations(CircleCropTransformation())
                 }
                 binding.imagePlayerAvatar.visibility = View.VISIBLE
+                binding.siglaNome.visibility = View.GONE
             } else {
                 binding.imagePlayerAvatar.visibility = View.GONE
-                val name = player.name?.trim() ?: ""
+                binding.siglaNome.visibility = View.VISIBLE
+                val name = player.name.trim()
                 val words = name.split(" ").filter { it.isNotBlank() }
                 binding.siglaNome.text = if (words.size > 1) {
                     "${words.first().first()}${words.last().first()}"

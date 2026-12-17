@@ -71,6 +71,7 @@ class MarcadorFragment : Fragment() {
     private var scoreAnimator: ValueAnimator? = null
     private var isFirstLoad = true
     private var tieBreakerDialog: AlertDialog? = null
+    private var pendingExitAfterSave = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentMarcarJogoBinding.inflate(inflater, container, false)
@@ -102,7 +103,10 @@ class MarcadorFragment : Fragment() {
     }
 
     private fun setupNavigationModeMargins() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val statusBarInset = insets.getInsets(WindowInsetsCompat.Type.statusBars())
+            v.setPadding(v.paddingLeft, statusBarInset.top, v.paddingRight, v.paddingBottom)
+
             val navBarInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             val isGestureNavigation = navBarInset.bottom <= TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, 20f, resources.displayMetrics
@@ -201,7 +205,7 @@ class MarcadorFragment : Fragment() {
     private fun showScoreInputDialog(player: PlayerState) {
         val dialogBinding = DialogTieBreakerInputBinding.inflate(layoutInflater)
         dialogBinding.textPlayerName.text = player.playerName
-        dialogBinding.textCurrentScore.text = "${player.totalScore} pontos"
+        dialogBinding.textCurrentScore.text = getString(R.string.pontos_format, player.totalScore)
 
         // Configura foto ou iniciais do jogador
         if (!player.playerImage.isNullOrEmpty()) {
@@ -275,10 +279,8 @@ class MarcadorFragment : Fragment() {
 
         dialogBinding.btnConfirm.setOnClickListener {
             dialog.dismiss()
-            gameViewModel.saveCurrentGame(requireContext())
-            if (gameViewModel.showPremiumLimitEvent.value == null) {
-                findNavController().navigate(R.id.navigation_saved_games)
-            }
+            pendingExitAfterSave = true
+            gameViewModel.saveCurrentGame(requireContext(), notifySuccess = true)
         }
 
         dialogBinding.btnCancel.setOnClickListener {
@@ -385,11 +387,9 @@ class MarcadorFragment : Fragment() {
             .build()
 
         dialogBinding.btnSave.setOnClickListener {
-            gameViewModel.saveCurrentGame(requireContext())
             dialog.dismiss()
-            if (gameViewModel.showPremiumLimitEvent.value == null) {
-                findNavController().navigate(R.id.navigation_saved_games, null, navOptions)
-            }
+            pendingExitAfterSave = true
+            gameViewModel.saveCurrentGame(requireContext(), notifySuccess = true)
         }
 
         dialogBinding.btnExitNoSave.setOnClickListener {
@@ -581,6 +581,7 @@ class MarcadorFragment : Fragment() {
     private fun observeGameState() {
         gameViewModel.gameState.observe(viewLifecycleOwner) { state ->
             state?.let {
+                if (it.playersState.isEmpty() || it.currentPlayerIndex !in it.playersState.indices) return@let
                 val currentPlayer = it.playersState[it.currentPlayerIndex]
                 
                 if (lastPlayerIndex == -1) {
@@ -649,21 +650,21 @@ class MarcadorFragment : Fragment() {
                     val tiedWithOthers = players.filter { it.playerName != currentPlayer.playerName && it.totalScore == currentPlayer.totalScore }
                     if (tiedWithOthers.isNotEmpty()) {
                         val othersNames = tiedWithOthers.joinToString(", ") { it.playerName.substringBefore(" ") }
-                        binding.textStatus.text = "Empatado com $othersNames"
+                        binding.textStatus.text = getString(R.string.empatado_com, othersNames)
                         binding.textStatus.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_bug_tie, 0, 0, 0)
                     } else {
                         val distinctScores = players.map { it.totalScore }.distinct().sortedDescending()
                         val scoreTierIndex = distinctScores.indexOf(currentPlayer.totalScore)
                         
                         if (scoreTierIndex == 0) {
-                            binding.textStatus.text = "Ganhando"
+                            binding.textStatus.text = getString(R.string.ganhando)
                             binding.textStatus.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_crown, 0, 0, 0)
                         } else {
                             val scoreAbove = distinctScores[scoreTierIndex - 1]
                             val diff = scoreAbove - currentPlayer.totalScore
                             val playersBetterThanAbove = players.count { it.totalScore > scoreAbove }
                             val rankAbove = playersBetterThanAbove + 1
-                            binding.textStatus.text = "Perdendo de \n$diff pontos do ${rankAbove}º lugar"
+                            binding.textStatus.text = getString(R.string.perdendo_de_format, diff, rankAbove)
                             binding.textStatus.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_perdendo, 0, 0, 0)
                         }
                     }
@@ -680,7 +681,7 @@ class MarcadorFragment : Fragment() {
                     scrollToPositionCentered(it.currentPlayerIndex, isImmediate = false)
                 }
 
-                binding.totalRodadas.text = "RODADA ${it.currentRound.toString().padStart(2, '0')}"
+                binding.totalRodadas.text = getString(R.string.rodada_format, it.currentRound)
                 updateCategoryButtonsForPlayer(currentPlayer)
 
                 // Regra: O botão Ranking só aparece se TODOS os jogadores ativos já tiverem jogado ao menos uma vez (pontuado ou riscado)
@@ -702,8 +703,24 @@ class MarcadorFragment : Fragment() {
             }
         }
 
+        gameViewModel.gameSavedSuccessfully.observe(viewLifecycleOwner) { saved ->
+            if (saved) {
+                gameViewModel.resetSaveStatus()
+                if (pendingExitAfterSave) {
+                    pendingExitAfterSave = false
+                    if (isAdded && findNavController().currentDestination?.id == R.id.marcadorFragment) {
+                        val navOptions = androidx.navigation.NavOptions.Builder()
+                            .setPopUpTo(R.id.navigation_home, false)
+                            .build()
+                        findNavController().navigate(R.id.navigation_saved_games, null, navOptions)
+                    }
+                }
+            }
+        }
+
         gameViewModel.showPremiumLimitEvent.observe(viewLifecycleOwner) { limitType ->
             if (limitType == 1) {
+                pendingExitAfterSave = false
                 Toast.makeText(requireContext(), getString(R.string.premium_limit_games_msg), Toast.LENGTH_LONG).show()
                 val premiumSheet = PremiumBottomSheet()
                 premiumSheet.show(parentFragmentManager, "PremiumBottomSheet")
@@ -766,8 +783,9 @@ class MarcadorFragment : Fragment() {
     }
 
     private fun scrollToPositionCentered(position: Int, isImmediate: Boolean = false, onComplete: (() -> Unit)? = null) {
-        val recyclerView = binding.recyclerViewJogadoresRodada
+        val recyclerView = _binding?.recyclerViewJogadoresRodada ?: return
         recyclerView.post {
+            if (!isAdded || _binding == null) return@post
             val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return@post
             val targetView = layoutManager.findViewByPosition(position)
 
@@ -883,8 +901,11 @@ class MarcadorFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
+        tieBreakerDialog?.dismiss()
+        tieBreakerDialog = null
         scoreAnimator?.cancel()
+        scoreAnimator = null
+        super.onDestroyView()
         _binding = null
         lastPlayerIndex = -1
         lastTotalScore = 0

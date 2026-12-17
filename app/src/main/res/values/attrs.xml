@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="customBackground" format="color|reference" />
+    <attr name="customTextBackground" format="color|reference" />
+    <attr name="customIcon" format="color|reference" />
+    <attr name="phoneImage" format="reference" />
+</resources>

@@ -7,6 +7,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
@@ -49,15 +51,15 @@ class ManagePlayersFragment : Fragment() {
         configurarCoresDaBarra()
 
         inGameAdapter = ManagePlayersAdapter(
-            onRemove = { playerName ->
+            onRemove = { player ->
                 prepararTransicao()
-                tryToRemovePlayer(playerName)
+                tryToRemovePlayer(player)
             }
         )
         availableAdapter = ManagePlayersAdapter(
             onAdd = { player ->
                 prepararTransicao()
-                gameViewModel.addPlayerToCurrentGame(player)
+                tryToAddPlayer(player)
             }
         )
 
@@ -132,11 +134,21 @@ class ManagePlayersFragment : Fragment() {
 
     private fun configurarCoresDaBarra() {
         SystemBarUtil.applySystemBarColors(
-            requireActivity().window, // <-- A mudança é aqui: adicione o '.window'
+            requireActivity().window,
             binding.root,
             statusBarAttr = R.attr.customBackground,
             navBarAttr = R.attr.customBackground
         )
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            binding.actionBar.setPadding(
+                binding.actionBar.paddingLeft,
+                topInset,
+                binding.actionBar.paddingRight,
+                binding.actionBar.paddingBottom
+            )
+            insets
+        }
     }
 
     private fun updateAvailableList(inGamePlayers: List<Player>) {
@@ -150,15 +162,24 @@ class ManagePlayersFragment : Fragment() {
         binding.totalNoJOGADORESLISTA.text = available.size.toString()
     }
 
-    private fun tryToRemovePlayer(playerName: String) {
+    private fun tryToRemovePlayer(player: Player) {
         if (inGameAdapter.itemCount > 2) {
-            gameViewModel.removePlayerFromCurrentGame(playerName)
+            gameViewModel.removePlayerFromCurrentGame(player)
         } else {
             Toast.makeText(requireContext(), "O jogo deve ter pelo menos 2 jogadores.", Toast.LENGTH_SHORT).show()
         }
     }
 
+    private fun tryToAddPlayer(player: Player) {
+        if (inGameAdapter.itemCount >= GameViewModel.MAX_PLAYERS_PER_GAME) {
+            Toast.makeText(requireContext(), getString(R.string.limite_9_jogadores), Toast.LENGTH_SHORT).show()
+            return
+        }
+        gameViewModel.addPlayerToCurrentGame(player)
+    }
+
     private fun setupDragAndDrop() {
+        var lastDraggedCenterYInGame = -1f
         val itemTouchHelperInGame = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0) {
             override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean = false
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
@@ -167,33 +188,52 @@ class ManagePlayersFragment : Fragment() {
                 super.onSelectedChanged(viewHolder, actionState)
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
                     viewHolder?.itemView?.alpha = 0.5f
+                    lastDraggedCenterYInGame = -1f
+                }
+            }
+
+            override fun onChildDraw(
+                c: android.graphics.Canvas,
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                dX: Float,
+                dY: Float,
+                actionState: Int,
+                isCurrentlyActive: Boolean
+            ) {
+                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && isCurrentlyActive) {
+                    val viewLocation = IntArray(2)
+                    viewHolder.itemView.getLocationOnScreen(viewLocation)
+                    lastDraggedCenterYInGame = viewLocation[1] + viewHolder.itemView.height / 2f
                 }
             }
 
             override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                val droppedCenterY = lastDraggedCenterYInGame
+                lastDraggedCenterYInGame = -1f
                 super.clearView(recyclerView, viewHolder)
                 viewHolder.itemView.alpha = 1.0f
 
+                if (_binding == null || droppedCenterY < 0f) return
+
                 val location = IntArray(2)
-                binding.recyclerNoJogador.getLocationOnScreen(location)
-                val otherListTop = location[1]
-                val otherListBottom = otherListTop + binding.recyclerNoJogador.height
+                binding.jogadoresForaJogo.getLocationOnScreen(location)
+                val otherListTop = location[1].toFloat()
+                val otherListBottom = otherListTop + binding.jogadoresForaJogo.height
 
-                val viewLocation = IntArray(2)
-                viewHolder.itemView.getLocationOnScreen(viewLocation)
-                val itemCenterY = viewLocation[1] + viewHolder.itemView.height / 2
-
-                if (itemCenterY in otherListTop..otherListBottom) {
+                if (droppedCenterY in otherListTop..otherListBottom) {
                     val position = viewHolder.bindingAdapterPosition
-                    if (position != RecyclerView.NO_POSITION) {
+                    if (position != RecyclerView.NO_POSITION && position < inGameAdapter.currentList.size) {
                         prepararTransicao()
                         val player = inGameAdapter.currentList[position]
-                        tryToRemovePlayer(player.name)
+                        tryToRemovePlayer(player)
                     }
                 }
             }
         })
 
+        var lastDraggedCenterYAvailable = -1f
         val itemTouchHelperAvailable = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0) {
             override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean = false
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
@@ -202,28 +242,46 @@ class ManagePlayersFragment : Fragment() {
                 super.onSelectedChanged(viewHolder, actionState)
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
                     viewHolder?.itemView?.alpha = 0.5f
+                    lastDraggedCenterYAvailable = -1f
+                }
+            }
+
+            override fun onChildDraw(
+                c: android.graphics.Canvas,
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                dX: Float,
+                dY: Float,
+                actionState: Int,
+                isCurrentlyActive: Boolean
+            ) {
+                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && isCurrentlyActive) {
+                    val viewLocation = IntArray(2)
+                    viewHolder.itemView.getLocationOnScreen(viewLocation)
+                    lastDraggedCenterYAvailable = viewLocation[1] + viewHolder.itemView.height / 2f
                 }
             }
 
             override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                val droppedCenterY = lastDraggedCenterYAvailable
+                lastDraggedCenterYAvailable = -1f
                 super.clearView(recyclerView, viewHolder)
                 viewHolder.itemView.alpha = 1.0f
 
+                if (_binding == null || droppedCenterY < 0f) return
+
                 val location = IntArray(2)
                 binding.recyclerInGame.getLocationOnScreen(location)
-                val otherListTop = location[1]
+                val otherListTop = location[1].toFloat()
                 val otherListBottom = otherListTop + binding.recyclerInGame.height
 
-                val viewLocation = IntArray(2)
-                viewHolder.itemView.getLocationOnScreen(viewLocation)
-                val itemCenterY = viewLocation[1] + viewHolder.itemView.height / 2
-
-                if (itemCenterY in otherListTop..otherListBottom) {
+                if (droppedCenterY in otherListTop..otherListBottom) {
                     val position = viewHolder.bindingAdapterPosition
-                    if (position != RecyclerView.NO_POSITION) {
+                    if (position != RecyclerView.NO_POSITION && position < availableAdapter.currentList.size) {
                         prepararTransicao()
                         val player = availableAdapter.currentList[position]
-                        gameViewModel.addPlayerToCurrentGame(player)
+                        tryToAddPlayer(player)
                     }
                 }
             }

@@ -28,6 +28,7 @@ class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
+    private var crownAnimator: ObjectAnimator? = null
 
     private val gameViewModel: GameViewModel by activityViewModels {
         GameViewModelFactory((requireActivity().application as PlayersApplication).repository)
@@ -56,7 +57,9 @@ class HomeFragment : Fragment() {
                     premiumSheet.show(parentFragmentManager, "PremiumBottomSheet")
                 } else {
                     AnimationUtil.applyCollapseAnimation(binding.buttonMarcador) {
-                        findNavController().navigate(R.id.action_global_playerSelectionFragment)
+                        if (isAdded && findNavController().currentDestination?.id == R.id.navigation_home) {
+                            findNavController().navigate(R.id.action_global_playerSelectionFragment)
+                        }
                     }
                 }
             }
@@ -78,8 +81,8 @@ class HomeFragment : Fragment() {
     }
 
     private fun iniciarAnimacoesLoop() {
-        // Animação da Coroa Flutuando Suavemente
-        ObjectAnimator.ofFloat(binding.crown, "translationY", 0f, -15f).apply {
+        crownAnimator?.cancel()
+        crownAnimator = ObjectAnimator.ofFloat(binding.crown, "translationY", 0f, -15f).apply {
             duration = 1500L
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
@@ -114,6 +117,8 @@ class HomeFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        crownAnimator?.cancel()
+        crownAnimator = null
         super.onDestroyView()
         _binding = null
     }
